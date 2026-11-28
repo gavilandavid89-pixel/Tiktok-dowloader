@@ -214,15 +214,15 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="' + asciiName + '"');
     res.setHeader('Cache-Control', 'no-store');
     const stream = fs.createReadStream(fullPath);
-    stream.on('error', () => res.destroy());
-    stream.pipe(res);
     streaming = true;
     const cleanupDir = tempDir;
+    stream.on('error', () => res.destroy());
     stream.on('close', () => {
       activeDownloads = Math.max(0, activeDownloads - 1);
       fs.promises.rm(cleanupDir, { recursive: true, force: true }).catch(() => {});
     });
     tempDir = null;
+    stream.pipe(res);
   } catch (err) {
     if (!res.headersSent) res.status(502).json({ error: err.message || 'No se pudo descargar el video.' });
     else res.destroy();
