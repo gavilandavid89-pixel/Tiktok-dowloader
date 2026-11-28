@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - name: Validate JavaScript syntax
         run: node --check server.js && node --check public/app.js
+      - name: Run API smoke tests
+        run: npm test
       - name: Install dependencies
         run: npm install --ignore-scripts
       - name: Verify app dependencies
