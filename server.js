@@ -182,6 +182,7 @@ app.post('/api/info', infoLimiter, async (req, res) => {
 app.post('/api/download', downloadLimiter, async (req, res) => {
   if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
   let tempDir;
+  let streaming = false;
   const controller = new AbortController();
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   activeDownloads++;
@@ -194,10 +195,10 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
     if (!selected) return res.status(400).json({ error: 'Esa calidad ya no está disponible. Analiza el video otra vez.' });
     tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
     const output = path.join(tempDir, 'video.%(ext)s');
-    const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio/best';
+    const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
     await runYtDlp([
       '--no-warnings', '--no-playlist', '--no-part', '--no-overwrites',
-      '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4',
+      '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
       '--format', selector, '--output', output, '--user-agent', USER_AGENT,
       '--socket-timeout', '30', '--', url
     ], { timeoutMs: 12 * 60 * 1000, signal: controller.signal });
@@ -215,13 +216,17 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
     const stream = fs.createReadStream(fullPath);
     stream.on('error', () => res.destroy());
     stream.pipe(res);
-    stream.on('close', () => fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {}));
+    streaming = true;
+    stream.on('close', () => {
+      activeDownloads = Math.max(0, activeDownloads - 1);
+      fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    });
     tempDir = null;
   } catch (err) {
     if (!res.headersSent) res.status(502).json({ error: err.message || 'No se pudo descargar el video.' });
     else res.destroy();
   } finally {
-    activeDownloads = Math.max(0, activeDownloads - 1);
+    if (!streaming) activeDownloads = Math.max(0, activeDownloads - 1);
     if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 });
