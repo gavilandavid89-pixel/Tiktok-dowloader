@@ -37,10 +37,6 @@ const infoLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 24, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Demasiadas consultas. Espera unos minutos e inténtalo de nuevo.' }
 });
-const downloadLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Alcanzaste el límite temporal de descargas desde esta conexión. Inténtalo más tarde.' }
-});
 
 function isTikTokHost(host) {
   const h = String(host || '').toLowerCase().replace(/\.$/, '');
@@ -179,7 +175,7 @@ app.post('/api/info', infoLimiter, async (req, res) => {
     res.status(400).json({ error: err.message || 'No se pudo analizar el enlace.' });
   }
 });
-app.post('/api/download', downloadLimiter, async (req, res) => {
+app.post('/api/download', async (req, res) => {
   if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
   let tempDir;
   let streaming = false;
