@@ -1,0 +1,50 @@
+name: One-time public TikTok download test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/tiktok-live-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-public-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade yt-dlp
+      - name: Extract metadata and download the supplied public video
+        env:
+          TIKTOK_URL: "https://vt.tiktok.com/ZSsUpX79D/"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tiktok-test"
+          yt-dlp --version
+          yt-dlp --no-warnings --no-playlist --dump-single-json --skip-download "$TIKTOK_URL" > "$RUNNER_TEMP/tiktok-test/info.json"
+          python - <<'PY'
+          import json, os
+          p = os.path.join(os.environ["RUNNER_TEMP"], "tiktok-test", "info.json")
+          data = json.load(open(p))
+          if data.get("_type") == "playlist" or data.get("entries"):
+              raise SystemExit("El enlace no corresponde a un video individual.")
+          print("Título:", data.get("title", "(sin título)"))
+          print("Duración:", data.get("duration", "desconocida"))
+          print("Formatos detectados:", len(data.get("formats") or []))
+          if not data.get("formats"):
+              raise SystemExit("No se detectaron formatos descargables.")
+          PY
+          yt-dlp --no-warnings --no-playlist --format "best[ext=mp4]/best" --merge-output-format mp4 --output "$RUNNER_TEMP/tiktok-test/video.%(ext)s" "$TIKTOK_URL"
+          VIDEO_FILE="$(find "$RUNNER_TEMP/tiktok-test" -maxdepth 1 -type f \( -name '*.mp4' -o -name '*.mkv' -o -name '*.webm' \) -print -quit)"
+          test -n "$VIDEO_FILE"
+          test -s "$VIDEO_FILE"
+          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$VIDEO_FILE" > "$RUNNER_TEMP/tiktok-test/streams.txt"
+          grep -q '^video$' "$RUNNER_TEMP/tiktok-test/streams.txt"
+          grep -q '^audio$' "$RUNNER_TEMP/tiktok-test/streams.txt"
+          echo "Descarga real verificada: archivo no vacío con pistas de video y audio."
+          stat -c 'Tamaño descargado: %s bytes' "$VIDEO_FILE"
