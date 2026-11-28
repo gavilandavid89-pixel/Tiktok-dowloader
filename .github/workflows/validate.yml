@@ -25,3 +25,31 @@ jobs:
         run: npm ls --depth=0
       - name: Build Docker image
         run: docker build -t tiktok-downloader:ci .
+      - name: Run Docker container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --name tiktok-downloader-ci --publish 127.0.0.1:3000:3000 tiktok-downloader:ci
+          cleanup() {
+            docker logs tiktok-downloader-ci || true
+            docker rm --force tiktok-downloader-ci || true
+          }
+          trap cleanup EXIT
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/tiktok-health.json; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" != true ]; then
+            echo "El contenedor no respondió al endpoint de salud."
+            exit 1
+          fi
+
+          grep --quiet '"ok":true' /tmp/tiktok-health.json
+          curl --fail --silent http://127.0.0.1:3000/banner.svg --output /dev/null
+          echo "Docker respondió correctamente: API de salud y banner disponibles."
