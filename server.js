@@ -217,9 +217,10 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
     stream.on('error', () => res.destroy());
     stream.pipe(res);
     streaming = true;
+    const cleanupDir = tempDir;
     stream.on('close', () => {
       activeDownloads = Math.max(0, activeDownloads - 1);
-      fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+      fs.promises.rm(cleanupDir, { recursive: true, force: true }).catch(() => {});
     });
     tempDir = null;
   } catch (err) {
