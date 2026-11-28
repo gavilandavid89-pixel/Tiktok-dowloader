@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: tiktok-downloader
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAX_ACTIVE_DOWNLOADS
+        value: "2"
