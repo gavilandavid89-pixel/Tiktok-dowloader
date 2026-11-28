@@ -4,7 +4,7 @@
   "private": true,
   "description": "Descargador independiente de videos públicos de TikTok",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
   "engines": { "node": ">=20" },
   "dependencies": {
     "compression": "^1.8.1",
