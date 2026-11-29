@@ -164,14 +164,32 @@ function selectQualityTiers(formats) {
   const ranked = [...(formats || [])].sort(compareFormatQuality);
   if (!ranked.length) return { free: null, premium: null };
   const premium = ranked[0];
-  // Free prefers the best real source at or below 720p. If none exists,
-  // use the best genuinely lower-ranked source; never synthesize quality.
-  const free = ranked.find(f => f.formatId !== premium.formatId && f.resolution <= 720) ||
-    ranked.find(f => f.formatId !== premium.formatId);
+  // Prefer a genuinely lower-resolution source first, then a lower-bitrate
+  // source at the same resolution. If TikTok exposes only one source, Free
+  // is a lower-bitrate transcode of that real source; Premium keeps it intact.
+  const freeSource = ranked.find(f => f.formatId !== premium.formatId && f.resolution < premium.resolution) ||
+    ranked.find(f => f.formatId !== premium.formatId &&
+      (f.bitrate > 0 && premium.bitrate > 0 ? f.bitrate < premium.bitrate : compareFormatQuality(f, premium) > 0));
   return {
-    free: free || premium,
-    premium: free ? premium : null
+    free: { ... (freeSource || premium), transcode: !freeSource },
+    premium: { ...premium, transcode: false }
   };
+}
+function runFfmpeg(args, timeoutMs = 8 * 60 * 1000) {
+  return new Promise((resolve, reject) => {
+    const binary = process.env.FFMPEG_BINARY || 'ffmpeg';
+    const child = spawn(binary, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    timer.unref?.();
+    child.stderr.on('data', chunk => { if (stderr.length < 128 * 1024) stderr += chunk.toString(); });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(/not found/i.test(stderr) ? 'No está disponible el codificador de video.' : 'No se pudo optimizar la versión gratuita.'));
+    });
+  });
 }
 async function getVideoInfo(url) {
   const cached = cache.get(url);
@@ -386,7 +404,17 @@ async function handleDownload(req, res, tier) {
     const names = await fs.promises.readdir(tempDir);
     const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
     if (!file) throw new Error('La descarga no produjo un archivo de video válido.');
-    const fullPath = path.join(tempDir, file);
+    let fullPath = path.join(tempDir, file);
+    if (tier === 'free' && tiers.free.transcode) {
+      const optimizedPath = path.join(tempDir, 'video-free.mp4');
+      const args = ['-y', '-i', fullPath, '-map', '0:v:0', '-map', '0:a?', '-vf',
+        "scale='if(gte(iw,ih),min(iw,1280),-2)':'if(gte(iw,ih),-2,min(ih,1280))'",
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
+        '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', optimizedPath];
+      await runFfmpeg(args);
+      await fs.promises.rm(fullPath, { force: true });
+      fullPath = optimizedPath;
+    }
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
     const asciiName = 'tiktok-video-' + selected.resolution + 'p-' + tier + '.mp4';
