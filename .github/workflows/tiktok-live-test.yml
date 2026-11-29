@@ -27,10 +27,10 @@ jobs:
       - name: Start application container and verify pages
         run: |
           set -euo pipefail
-          docker run -d --name video-guide-e2e -p 3000:3000 video-guide-e2e
+          docker run -d --name tiktok-downloader-e2e -p 3000:3000 tiktok-downloader-e2e
           cleanup() {
-            docker logs video-guide-e2e || true
-            docker rm --force video-guide-e2e || true
+            docker logs tiktok-downloader-e2e || true
+            docker rm --force tiktok-downloader-e2e || true
           }
           trap cleanup EXIT
 
