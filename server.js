@@ -62,8 +62,8 @@ async function validateTikTokUrl(value) {
   let parsed;
   try { parsed = new URL(String(value || '').trim()); }
   catch { throw new Error('Pega un enlace válido de TikTok.'); }
-  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || !isTikTokHost(parsed.hostname)) {
-    throw new Error('Por ahora solo aceptamos enlaces públicos de TikTok.');
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !isTikTokHost(parsed.hostname)) {
+    throw new Error('Por ahora solo aceptamos enlaces públicos de TikTok mediante HTTPS.');
   }
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
   if (net.isIP(host)) throw new Error('El enlace no es válido.');
