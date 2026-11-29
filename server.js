@@ -198,7 +198,12 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   activeDownloads++;
   try {
-    const url = await validateTikTokUrl(req.body?.url);
+    let url;
+    try {
+      url = await validateTikTokUrl(req.body?.url);
+    } catch (validationError) {
+      return res.status(400).json({ error: validationError.message || 'Pega un enlace válido de TikTok.' });
+    }
     const requested = String(req.body?.formatId || '');
     if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a intentarlo.' });
     const info = await getVideoInfo(url);
