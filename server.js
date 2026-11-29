@@ -174,23 +174,23 @@ function selectQualityTiers(formats) {
   const ranked = [...(formats || [])].sort(compareFormatQuality);
   if (!ranked.length) return { free: null, premium: null };
   const premium = ranked[0];
-  // Free may use a lower-resolution or lower-bitrate source only when its
-  // aspect ratio matches HD. Otherwise it is transcoded from the HD source,
-  // preserving the original frame proportions instead of stretching/cropping.
-  const compatible = ranked.filter(f => f.formatId !== premium.formatId && sameAspectRatio(f, premium));
-  const freeSource = compatible.find(f => f.resolution < premium.resolution) ||
-    compatible.find(f =>
-      (f.bitrate > 0 && premium.bitrate > 0 ? f.bitrate < premium.bitrate : compareFormatQuality(f, premium) > 0));
-  const freeNeedsTranscode = !freeSource ||
-    (premium.bitrate > 0 && freeSource.bitrate > 0 && freeSource.bitrate >= premium.bitrate);
-  const freeBase = freeSource || premium;
-  const freeResolution = freeNeedsTranscode ? Math.min(freeBase.resolution, 720) : freeBase.resolution;
+  // Free always derives from the same best source, then receives a dedicated
+  // lower-resolution/lower-bitrate encode. A 0.74 linear scale leaves about
+  // 55% of the pixels (at least 45% fewer), while preserving aspect ratio.
+  const scale = Math.min(0.74, 1280 / Math.max(premium.width || 0, premium.height || 0));
+  const even = value => Math.max(2, Math.floor((Number(value) * scale) / 2) * 2);
+  const width = premium.width ? even(premium.width) : 0;
+  const height = premium.height ? even(premium.height) : 0;
+  const resolution = width && height ? Math.min(width, height) : Math.floor(premium.resolution * 0.74);
   return {
     free: {
-      ...freeBase,
-      resolution: freeResolution,
-      quality: freeResolution ? freeResolution + 'p' : freeBase.quality,
-      transcode: freeNeedsTranscode
+      ...premium,
+      width,
+      height,
+      resolution,
+      quality: resolution ? resolution + 'p' : premium.quality,
+      transcode: true,
+      scale
     },
     premium: { ...premium, transcode: false }
   };
@@ -428,13 +428,13 @@ async function handleDownload(req, res, tier) {
     if (tier === 'free' && tiers.free.transcode) {
       const optimizedPath = path.join(tempDir, 'video-free.mp4');
       const args = ['-y', '-i', fullPath, '-map', '0:v:0', '-map', '0:a?', '-vf',
-        "scale='if(gte(iw,ih),min(iw,1280),-2)':'if(gte(iw,ih),-2,min(ih,1280))'",
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32'];
+        "scale='trunc(iw*min(0.74,1280/max(iw,ih))/2)*2':'trunc(ih*min(0.74,1280/max(iw,ih))/2)*2'",
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '34'];
       if (selected.bitrate > 0) {
-        const targetKbps = Math.max(100, Math.floor(selected.bitrate * 0.6));
+        const targetKbps = Math.max(100, Math.floor(selected.bitrate * 0.5));
         args.push('-b:v', targetKbps + 'k', '-maxrate', targetKbps + 'k', '-bufsize', (targetKbps * 2) + 'k');
       }
-      args.push('-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', optimizedPath);
+      args.push('-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', optimizedPath);
       await runFfmpeg(args);
       await fs.promises.rm(fullPath, { force: true });
       fullPath = optimizedPath;
