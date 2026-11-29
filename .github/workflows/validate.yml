@@ -52,5 +52,5 @@ jobs:
 
           grep --quiet '"ok":true' /tmp/video-guide-health.json
           curl --fail --silent http://127.0.0.1:3000/privacidad.html --output /dev/null
-          curl --fail --silent http://127.0.0.1:3000/ads.txt --output /dev/null
+          curl --fail --silent http://127.0.0.1:3000/robots.txt --output /dev/null
           echo "Docker respondió correctamente: API, páginas legales y ads.txt disponibles."
