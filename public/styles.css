@@ -344,4 +344,5 @@ footer p { margin: 4px 0; }
   background: linear-gradient(110deg, #238b82, #3c9b79);
   box-shadow: 0 8px 22px #238b8230;
 }
+.download-quality-btn[hidden],
 .download-hd-btn[hidden] { display: none !important; }
