@@ -316,3 +316,13 @@ footer p { margin: 4px 0; }
   box-shadow: 0 8px 22px #238b8230;
 }
 .download-quality-btn { width: 100%; }
+
+/* Two independent download tiers */
+.quality-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; overflow:visible; }
+.quality-option { position:relative; display:flex; min-width:0; min-height:76px; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; white-space:normal; text-align:left; }
+.quality-option strong { font-size:13px; }
+.quality-option small { color:var(--muted); font-size:10px; font-weight:500; }
+.quality-option.selected { border-color:var(--cyan); }
+.quality-option .quality-crown { position:absolute; top:7px; right:8px; }
+.quality-note { grid-column:1/-1; margin:0; color:var(--muted); font-size:11px; }
+@media(max-width:420px){.quality-options{grid-template-columns:1fr}.quality-option{min-height:65px}}
