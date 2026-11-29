@@ -100,33 +100,49 @@ test('portrait video dimensions are labeled by their short edge', () => {
   assert.equal(info.formats[0].quality, '1080p');
 });
 
-test('Free always transcodes the best source to at least 40% fewer pixels', () => {
+test('HD is only available from 1080p and Free uses the best real source below 1080p', () => {
   const choose = app.locals.selectQualityTiers;
-  const cases = [
-    { formatId: 'portrait-hd', resolution: 1080, width: 1080, height: 1920, bitrate: 4200 },
-    { formatId: 'landscape-hd', resolution: 1920, width: 1920, height: 1080, bitrate: 4200 },
-    { formatId: 'low-hd', resolution: 480, width: 480, height: 854, bitrate: 900 }
-  ];
-  for (const source of cases) {
-    const tiers = choose([source, {
-      formatId: 'alternate-incompatible', resolution: 200,
-      width: 300, height: 200, bitrate: 300
-    }]);
-    assert.equal(tiers.premium.formatId, source.formatId);
-    assert.equal(tiers.premium.transcode, false);
-    assert.equal(tiers.free.formatId, source.formatId);
-    assert.equal(tiers.free.transcode, true);
-    assert.equal(tiers.free.width % 2, 0);
-    assert.equal(tiers.free.height % 2, 0);
-    const sourcePixels = source.width * source.height;
-    const freePixels = tiers.free.width * tiers.free.height;
-    assert.ok(freePixels <= sourcePixels * 0.56,
-      'Free must retain no more than 56% of HD pixels');
-    const sourceRatio = source.width / source.height;
-    const freeRatio = tiers.free.width / tiers.free.height;
-    assert.ok(Math.abs(sourceRatio - freeRatio) / sourceRatio < 0.01,
-      'Free must preserve the source aspect ratio');
-  }
+  const source = (formatId, resolution, width, height, bitrate = 1000) =>
+    ({ formatId, resolution, width, height, bitrate, quality: resolution + 'p', transcode: false });
+
+  const belowLimit = choose([
+    source('873p', 873, 873, 1552, 1800),
+    source('720p', 720, 720, 1280, 1200),
+    source('480p', 480, 480, 854, 700)
+  ]);
+  assert.equal(belowLimit.free.formatId, '873p');
+  assert.equal(belowLimit.free.resolution, 873);
+  assert.equal(belowLimit.free.transcode, false);
+  assert.equal(belowLimit.premium, null);
+
+  const atLimit = choose([
+    source('1080p', 1080, 1080, 1920, 3000),
+    source('720p', 720, 720, 1280, 1200)
+  ]);
+  assert.equal(atLimit.premium.formatId, '1080p');
+  assert.equal(atLimit.premium.transcode, false);
+  assert.equal(atLimit.free.formatId, '720p');
+  assert.equal(atLimit.free.resolution, 720);
+  assert.equal(atLimit.free.transcode, false);
+
+  const aboveLimit = choose([
+    source('1440p', 1440, 1440, 2560, 5000),
+    source('1080p', 1080, 1080, 1920, 3000),
+    source('720p', 720, 720, 1280, 1200)
+  ]);
+  assert.equal(aboveLimit.premium.formatId, '1440p');
+  assert.equal(aboveLimit.free.formatId, '720p');
+
+  const onlyHdSource = choose([source('only-1080p', 1080, 1080, 1920, 3000)]);
+  assert.equal(onlyHdSource.premium.formatId, 'only-1080p');
+  assert.equal(onlyHdSource.free.formatId, 'only-1080p');
+  assert.equal(onlyHdSource.free.transcode, true);
+  assert.ok(onlyHdSource.free.resolution < 1080);
+  assert.equal(onlyHdSource.free.width % 2, 0);
+  assert.equal(onlyHdSource.free.height % 2, 0);
+  const sourceRatio = 1080 / 1920;
+  const freeRatio = onlyHdSource.free.width / onlyHdSource.free.height;
+  assert.ok(Math.abs(sourceRatio - freeRatio) / sourceRatio < 0.01);
 });
 test('download endpoint rate-limits repeated requests', async () => {
   let lastResponse;
