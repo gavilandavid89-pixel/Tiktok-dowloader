@@ -1,18 +1,26 @@
-# Guía de videos
+# TikTok Downloader
 
-Sitio web independiente en español con instrucciones para guardar publicaciones propias y contenido que permite descarga mediante las funciones oficiales de TikTok.
+Herramienta web independiente en español para analizar enlaces de TikTok y descargar archivos MP4 en las calidades que el extractor detecta. El uso está limitado a contenido propio o para el que la persona tenga autorización.
 
-## Alcance y límites
+## Funciones
 
-- Es una guía informativa; no recibe enlaces para extraer videos.
-- No descarga archivos desde TikTok ni intenta saltarse los controles del creador.
-- No solicita cuentas, contraseñas, cookies ni datos de acceso.
-- Explica cómo guardar una copia propia antes de publicar y cómo usar «Guardar video» cuando el creador habilita esa opción.
-- No concede licencias ni derechos sobre el contenido de terceros.
+- Pegar un enlace HTTPS de TikTok.
+- Consultar metadatos y formatos disponibles con yt-dlp.
+- Elegir la calidad detectada.
+- Descargar el archivo MP4, combinando audio y video con FFmpeg cuando corresponde.
+- Sin cuentas, registro ni contraseñas de TikTok.
+- Límites de solicitudes y validación de enlaces para reducir abuso.
 
-## Desarrollo
+## Límites de uso
 
-Requiere Node.js 20+.
+- No admite videos privados ni contenido que requiera iniciar sesión.
+- No debe utilizarse para eludir restricciones de descarga, DRM o controles de acceso.
+- Descargar un archivo no transfiere derechos de autor. El usuario debe tener autorización para guardar y reutilizar el contenido.
+- La disponibilidad de extracción puede cambiar cuando TikTok modifica su plataforma.
+
+## Desarrollo local
+
+Requiere Node.js 20+, Python 3.11+, yt-dlp y FFmpeg.
 
 ```bash
 npm install
@@ -20,17 +28,21 @@ npm start
 npm test
 ```
 
-Configurar `PORT` si el entorno de despliegue lo requiere.
+Configurar `PORT` si el entorno lo requiere. El Dockerfile instala FFmpeg y yt-dlp.
+
+## API
+
+- `GET /api/health` — estado del servicio.
+- `POST /api/info` — analiza un enlace de TikTok y devuelve metadatos y formatos.
+- `POST /api/download` — recibe `url` y `formatId`, y responde con el MP4.
 
 ## Despliegue
 
-Incluye Dockerfile para Render. El servicio sirve contenido estático desde `public/` y expone `/api/health` para comprobaciones de estado. Las antiguas rutas de extracción responden HTTP 410 y no realizan descargas.
+Incluye Dockerfile y configuración para Render. El servicio usa `/api/health` como comprobación de estado y limita las descargas simultáneas.
 
-## Monetización y privacidad
+## Monetización
 
-El código de verificación de AdSense permanece en el HTML. La inclusión del código no significa que el sitio haya sido aprobado ni que se estén sirviendo anuncios. Revisar las políticas vigentes de Google antes de activar monetización.
-
-La política de privacidad describe el funcionamiento del sitio y la posible carga de tecnologías publicitarias de Google. Completar y verificar los datos de contacto del responsable antes de solicitar revisión de monetización.
+No hay una red publicitaria activa en este momento. Se evaluarán proveedores y sus políticas antes de incorporar scripts o formatos publicitarios.
 
 ## Marca
 
