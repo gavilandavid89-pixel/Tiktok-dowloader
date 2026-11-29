@@ -55,13 +55,10 @@
               <p id="video-author"></p>
             </div>
           </div>
-          <label for="quality">Calidad disponible</label>
-          <div class="input-row">
-            <select id="quality"></select>
-            <button id="download-btn" type="button">Descargar <span aria-hidden="true">↓</span></button>
-          </div>
-          <button id="unlock-hd-btn" class="unlock-hd-btn" type="button" hidden>▶ Ver anuncio para desbloquear HD</button>
-          <p class="quality-note">Las calidades HD (720p o superiores) requieren completar un anuncio recompensado.</p>
+          <label id="quality-label">Calidad disponible</label>
+          <div id="quality-options" class="quality-options" role="group" aria-labelledby="quality-label"></div>
+          <button id="unlock-hd-btn" class="unlock-hd-btn" type="button" hidden>▶ Ver anuncio para desbloquear</button>
+          <button id="download-btn" class="download-quality-btn" type="button">Descargar ↓</button>
         </section>
       </form>
 
