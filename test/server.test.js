@@ -100,7 +100,7 @@ test('portrait video dimensions are labeled by their short edge', () => {
   assert.equal(info.formats[0].quality, '1080p');
 });
 
-test('HD is only available from 1080p and Free uses the best real source below 1080p', () => {
+test('both download paths select the best original source; HD only appears at 1080p+', () => {
   const choose = app.locals.selectQualityTiers;
   const source = (formatId, resolution, width, height, bitrate = 1000) =>
     ({ formatId, resolution, width, height, bitrate, quality: resolution + 'p', transcode: false });
@@ -119,30 +119,43 @@ test('HD is only available from 1080p and Free uses the best real source below 1
     source('1080p', 1080, 1080, 1920, 3000),
     source('720p', 720, 720, 1280, 1200)
   ]);
+  assert.equal(atLimit.free.formatId, '1080p');
   assert.equal(atLimit.premium.formatId, '1080p');
-  assert.equal(atLimit.premium.transcode, false);
-  assert.equal(atLimit.free.formatId, '720p');
-  assert.equal(atLimit.free.resolution, 720);
+  assert.equal(atLimit.free.resolution, 1080);
   assert.equal(atLimit.free.transcode, false);
+  assert.equal(atLimit.premium.transcode, false);
 
   const aboveLimit = choose([
+    source('2160p', 2160, 2160, 3840, 9000),
     source('1440p', 1440, 1440, 2560, 5000),
     source('1080p', 1080, 1080, 1920, 3000),
     source('720p', 720, 720, 1280, 1200)
   ]);
-  assert.equal(aboveLimit.premium.formatId, '1440p');
-  assert.equal(aboveLimit.free.formatId, '720p');
+  assert.equal(aboveLimit.free.formatId, '2160p');
+  assert.equal(aboveLimit.premium.formatId, '2160p');
+  assert.equal(aboveLimit.free.resolution, 2160);
 
   const onlyHdSource = choose([source('only-1080p', 1080, 1080, 1920, 3000)]);
-  assert.equal(onlyHdSource.premium.formatId, 'only-1080p');
   assert.equal(onlyHdSource.free.formatId, 'only-1080p');
-  assert.equal(onlyHdSource.free.transcode, true);
-  assert.ok(onlyHdSource.free.resolution < 1080);
-  assert.equal(onlyHdSource.free.width % 2, 0);
-  assert.equal(onlyHdSource.free.height % 2, 0);
-  const sourceRatio = 1080 / 1920;
-  const freeRatio = onlyHdSource.free.width / onlyHdSource.free.height;
-  assert.ok(Math.abs(sourceRatio - freeRatio) / sourceRatio < 0.01);
+  assert.equal(onlyHdSource.premium.formatId, 'only-1080p');
+  assert.equal(onlyHdSource.free.transcode, false);
+  assert.equal(onlyHdSource.premium.transcode, false);
+});
+
+test('formats without both dimensions cannot falsely unlock HD', () => {
+  const info = app.locals.normalizeInfo({
+    title: 'Incomplete dimensions',
+    formats: [{
+      format_id: 'unknown-width',
+      width: 0,
+      height: 1920,
+      ext: 'mp4',
+      vcodec: 'h264',
+      acodec: 'aac',
+      tbr: 2500
+    }]
+  });
+  assert.equal(info.formats.length, 0);
 });
 test('download endpoint rate-limits repeated requests', async () => {
   let lastResponse;
