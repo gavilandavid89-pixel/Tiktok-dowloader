@@ -41,34 +41,31 @@ async function waitForServer() {
     const context = await browser.newContext({ ...devices['Pixel 7'] });
     const page = await context.newPage();
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
-    assert.match(await page.title(), /Cómo guardar videos de TikTok/i);
-    assert.equal(await page.getByRole('heading', { name: /Guarda videos de TikTok/i }).count(), 1);
-    assert.equal(await page.getByRole('link', { name: /Consultar las instrucciones oficiales de TikTok/i }).count(), 1);
+    assert.match(await page.title(), /Descargar videos de TikTok/i);
+    assert.equal(await page.getByRole('heading', { name: /Descargar videos de TikTok/i }).count(), 1);
+    assert.equal(await page.locator('#download-form').count(), 1);
+    assert.equal(await page.locator('#video-url').isVisible(), true);
+    assert.equal(await page.locator('#analyze-btn').isVisible(), true);
 
     const mobileLayout = await page.evaluate(() => ({
       width: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
-      navLinks: [...document.querySelectorAll('.top-nav a')].length,
-      creatorColumns: getComputedStyle(document.querySelector('.creator-grid')).gridTemplateColumns,
-      guideSteps: document.querySelectorAll('.guide-steps li').length,
-      headingWidth: document.querySelector('h1').getBoundingClientRect().width
+      formWidth: document.querySelector('#download-form').getBoundingClientRect().width,
+      headingWidth: document.querySelector('h1').getBoundingClientRect().width,
+      steps: document.querySelectorAll('.steps .step-card').length
     }));
     assert.ok(mobileLayout.documentWidth <= mobileLayout.width, `Mobile horizontal overflow: ${JSON.stringify(mobileLayout)}`);
-    assert.equal(mobileLayout.navLinks, 4);
-    assert.equal(mobileLayout.creatorColumns.trim().split(/\s+/).length, 1, `Mobile cards should stack: ${JSON.stringify(mobileLayout)}`);
-    assert.equal(mobileLayout.guideSteps, 3);
+    assert.ok(mobileLayout.formWidth > 250);
+    assert.equal(mobileLayout.steps, 3);
     assert.ok(mobileLayout.headingWidth > 250);
-
-    await page.getByRole('link', { name: /Ver cómo se hace/i }).tap();
-    await page.locator('#guia').waitFor();
     await page.screenshot({ path: path.join(artifactsDir, 'mobile-pixel-7.png'), fullPage: true });
 
     for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html', '/guardar-tus-videos.html', '/controlar-descargas.html', '/derechos-de-autor.html']) {
       const response = await page.request.get(baseUrl + route);
       assert.equal(response.status(), 200, route);
     }
-    const oldApi = await page.request.post(baseUrl + '/api/download', { data: { url: 'https://www.tiktok.com/example' } });
-    assert.equal(oldApi.status(), 410);
+    const oldApi = await page.request.post(baseUrl + '/api/download', { data: { url: 'https://example.com/not-tiktok', formatId: 'best' } });
+    assert.equal(oldApi.status(), 400);
 
     const desktopContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
     const desktop = await desktopContext.newPage();
@@ -76,17 +73,17 @@ async function waitForServer() {
     const desktopLayout = await desktop.evaluate(() => ({
       width: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
-      creatorColumns: getComputedStyle(document.querySelector('.creator-grid')).gridTemplateColumns
+      formWidth: document.querySelector('#download-form').getBoundingClientRect().width
     }));
     assert.ok(desktopLayout.documentWidth <= desktopLayout.width, `Desktop horizontal overflow: ${JSON.stringify(desktopLayout)}`);
     assert.equal(desktopLayout.creatorColumns.trim().split(/\s+/).length, 3, `Desktop guide cards should use three columns: ${JSON.stringify(desktopLayout)}`);
     await desktop.screenshot({ path: path.join(artifactsDir, 'desktop-1440.png'), fullPage: true });
     await desktopContext.close();
 
-    console.log('PASS: Pixel 7 mobile guide has no horizontal overflow.');
-    console.log('PASS: Guide navigation and official TikTok reference are visible.');
-    console.log('PASS: Mobile editorial cards stack and desktop cards use three columns.');
-    console.log('PASS: Legal pages are accessible and old extraction API returns HTTP 410.');
+    console.log('PASS: Pixel 7 downloader interface has no horizontal overflow.');
+    console.log('PASS: Link input and analyze control are visible.');
+    console.log('PASS: Download form is usable on mobile and desktop.');
+    console.log('PASS: Legal pages are accessible and API rejects unsupported hosts.');
     console.log(`Mobile viewport: ${mobileLayout.width}px; document: ${mobileLayout.documentWidth}px.`);
     console.log(`Desktop viewport: ${desktopLayout.width}px; document: ${desktopLayout.documentWidth}px.`);
     console.log('Screenshots saved in artifacts/.');
