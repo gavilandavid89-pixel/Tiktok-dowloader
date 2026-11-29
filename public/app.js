@@ -47,8 +47,8 @@ unlockBtn.addEventListener('click',async()=>{
     const response=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim()})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'No hay anuncios disponibles ahora.');
     rewardId=data.id;
-    if(popup)popup.location.href=data.popupUrl;
-    else window.location.href=data.popupUrl;
+    if(!popup)throw new Error('El navegador bloqueó la ventana del anuncio. Permite las ventanas emergentes e inténtalo otra vez.');
+    popup.location.href=data.popupUrl;
     status('Anuncio abierto. Esperando la confirmación de Robins Ads…');
     unlockBtn.textContent='Esperando verificación…';
     for(let attempt=0;attempt<180;attempt++){
