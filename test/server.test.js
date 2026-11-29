@@ -109,8 +109,8 @@ test('Free always transcodes the best source to at least 40% fewer pixels', () =
   ];
   for (const source of cases) {
     const tiers = choose([source, {
-      formatId: 'alternate-incompatible', resolution: 528,
-      width: 608, height: 528, bitrate: 700
+      formatId: 'alternate-incompatible', resolution: 200,
+      width: 300, height: 200, bitrate: 300
     }]);
     assert.equal(tiers.premium.formatId, source.formatId);
     assert.equal(tiers.premium.transcode, false);
