@@ -22,10 +22,8 @@ function renderQualitySummary(){
   const best=options.premium||options.free;
   qualitySummaryEl.replaceChildren();
   const label=document.createElement('strong');
-  label.textContent='Calidad disponible: '+(best?.quality||'Calidad original');
-  const detail=document.createElement('small');
-  detail.textContent=best?.resolution?('Mejor resolución detectada: '+best.resolution+'p'):'Se descargará la mejor fuente disponible.';
-  qualitySummaryEl.append(label,detail);
+  label.textContent=best?.quality||'Calidad original';
+  qualitySummaryEl.append(label);
 }
 function updateQualityControls(){
   downloadBtn.textContent='Descargar ↓';
