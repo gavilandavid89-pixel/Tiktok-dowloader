@@ -57,6 +57,8 @@ jobs:
           jq '{title, uploader, duration, formats: [.formats[] | {quality, resolution, formatId, hasAudio}]}' "$RUNNER_TEMP/tiktok-info.json"
 
       - name: Download through /api/download and verify the MP4
+        env:
+          TIKTOK_URL: ${{ github.event.inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/' }}
         run: |
           set -euo pipefail
           FORMAT_ID="$(jq -r '.formats[0].formatId' "$RUNNER_TEMP/tiktok-info.json")"
@@ -64,7 +66,7 @@ jobs:
           curl --silent --show-error --fail \
             -D "$RUNNER_TEMP/tiktok-headers.txt" \
             -H "Content-Type: application/json" \
-            -d "$(jq -nc --arg url 'https://vt.tiktok.com/ZSsUpX79D/' --arg formatId "$FORMAT_ID" '{url:$url,formatId:$formatId}')" \
+            -d "$(jq -nc --arg url "$TIKTOK_URL" --arg formatId "$FORMAT_ID" '{url:$url,formatId:$formatId}')" \
             http://127.0.0.1:3000/api/download \
             -o "$RUNNER_TEMP/tiktok-video.mp4"
           test -s "$RUNNER_TEMP/tiktok-video.mp4"
