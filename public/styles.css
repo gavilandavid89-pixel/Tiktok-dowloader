@@ -113,29 +113,13 @@ h1 span {
 .download-card {
   width: min(100%, 760px);
   margin: 0 auto;
-  padding: 27px;
+  padding: 20px;
   text-align: left;
   border: 1px solid #454057;
   border-radius: 22px;
   background: linear-gradient(145deg, #211f30 0%, #171722 76%);
   box-shadow: 0 24px 75px #0005, inset 0 1px #ffffff0a;
 }
-.form-heading { display: flex; align-items: center; gap: 13px; margin-bottom: 22px; }
-.form-icon {
-  display: grid;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid #a477ff55;
-  border-radius: 13px;
-  background: #a477ff18;
-  color: #c7aaff;
-  font-size: 23px;
-}
-.form-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.3px; }
-.form-heading p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-.download-card label { display: block; margin: 0 0 9px; color: var(--muted-strong); font-size: 12px; font-weight: 700; }
 .input-row { display: flex; gap: 10px; }
 input, select {
   min-width: 0;
@@ -237,7 +221,6 @@ footer p { margin: 4px 0; }
   .hero-points { gap: 8px 15px; margin: 18px 0 24px; }
   .hero-points span { font-size: 10px; }
   .download-card { padding: 19px; border-radius: 18px; }
-  .form-heading { margin-bottom: 19px; }
   .input-row { flex-direction: column; }
   input, select { width: 100%; min-height: 49px; font-size: 12px; }
   button { width: 100%; min-height: 48px; }
