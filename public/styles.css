@@ -280,10 +280,39 @@ footer p { margin: 4px 0; }
   overflow: hidden;
 }
 
+.quality-options {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin: 9px 0 14px;
+  padding: 2px 1px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.quality-option {
+  flex: 0 0 auto;
+  min-width: 66px;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid #454256;
+  border-radius: 10px;
+  background: #101019;
+  box-shadow: none;
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+.quality-option.selected {
+  border-color: var(--cyan);
+  background: #17302f;
+  color: #fff;
+  box-shadow: 0 0 0 2px #66e9df18;
+}
+.quality-crown { margin-left: 4px; font-size: 12px; }
 .unlock-hd-btn {
   width: 100%;
-  margin-top: 12px;
+  margin: 0 0 10px;
   background: linear-gradient(110deg, #238b82, #3c9b79);
   box-shadow: 0 8px 22px #238b8230;
 }
-.quality-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+.download-quality-btn { width: 100%; }
