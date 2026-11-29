@@ -116,7 +116,11 @@ function cleanError(detail) {
   return 'No se pudo procesar el video. Comprueba el enlace e inténtalo más tarde.';
 }
 function displayResolution(format) {
-  return Math.max(Number(format.width) || 0, Number(format.height) || 0);
+  const width = Number(format.width) || 0;
+  const height = Number(format.height) || 0;
+  // TikTok videos are usually portrait: 1080x1920 is conventionally 1080p, not 1920p.
+  if (width > 0 && height > 0) return Math.min(width, height);
+  return Math.max(width, height);
 }
 function formatLabel(format) {
   const resolution = displayResolution(format);
@@ -181,7 +185,12 @@ app.post('/api/info', infoLimiter, async (req, res) => {
     res.status(400).json({ error: err.message || 'No se pudo analizar el enlace.' });
   }
 });
-app.post('/api/download', async (req, res) => {
+const downloadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Alcanzaste el límite temporal de descargas. Espera unos minutos e inténtalo de nuevo.' }
+});
+
+app.post('/api/download', downloadLimiter, async (req, res) => {
   if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
   let tempDir;
   let streaming = false;
@@ -240,5 +249,7 @@ app.use((req, res) => {
 if (require.main === module) {
   app.listen(PORT, () => console.log('TikTok Downloader activo en puerto ' + PORT));
 }
+
+app.locals.normalizeInfo = normalizeInfo;
 
 module.exports = app;
