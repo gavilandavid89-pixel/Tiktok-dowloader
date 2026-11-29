@@ -1,31 +1,37 @@
-# TikTok Downloader
+# Guía de videos
 
-Herramienta web independiente para descargar videos **públicos** de TikTok, sin registro.
+Sitio web independiente en español con instrucciones para guardar publicaciones propias y contenido que permite descarga mediante las funciones oficiales de TikTok.
 
-El nombre describe la función del sitio; no implica afiliación, patrocinio ni aprobación de TikTok. La interfaz usa identidad visual propia y no reproduce el logotipo oficial de la plataforma.
+## Alcance y límites
 
-## Alcance inicial
-- Solo enlaces públicos de TikTok.
-- No se solicitan cuentas, contraseñas ni cookies.
-- No se intenta acceder a videos privados, restringidos o que requieran iniciar sesión.
-- La descarga gratuita debe seguir disponible; no se condiciona a hacer clic en anuncios.
-- La calidad HD/recompensada se añadirá únicamente si el extractor confirma una pista de mayor calidad y existe un proveedor de anuncios recompensados compatible.
+- Es una guía informativa; no recibe enlaces para extraer videos.
+- No descarga archivos desde TikTok ni intenta saltarse los controles del creador.
+- No solicita cuentas, contraseñas, cookies ni datos de acceso.
+- Explica cómo guardar una copia propia antes de publicar y cómo usar «Guardar video» cuando el creador habilita esa opción.
+- No concede licencias ni derechos sobre el contenido de terceros.
 
 ## Desarrollo
-Requiere Node.js 20+, FFmpeg y yt-dlp.
+
+Requiere Node.js 20+.
 
 ```bash
 npm install
 npm start
+npm test
 ```
 
-Configurar `YTDLP_BINARY` si yt-dlp no está en `/usr/local/bin/yt-dlp`.
+Configurar `PORT` si el entorno de despliegue lo requiere.
 
 ## Despliegue
-Incluye Dockerfile para Render. Configurar el servicio como Docker y usar `PORT` proporcionado por Render. No guardar secretos en el repositorio.
 
-## Estado
-Proyecto inicial separado del descargador multiplaforma. Antes de producción se deben probar enlaces normales y cortos, calidades, audio, descargas en Android y límites de recursos del servicio.
+Incluye Dockerfile para Render. El servicio sirve contenido estático desde `public/` y expone `/api/health` para comprobaciones de estado. Las antiguas rutas de extracción responden HTTP 410 y no realizan descargas.
 
-## Aviso
-TikTok es una marca de su respectivo titular. Este proyecto no está afiliado, patrocinado ni aprobado por TikTok. El usuario debe tener derecho a descargar y reutilizar el contenido.
+## Monetización y privacidad
+
+El código de verificación de AdSense permanece en el HTML. La inclusión del código no significa que el sitio haya sido aprobado ni que se estén sirviendo anuncios. Revisar las políticas vigentes de Google antes de activar monetización.
+
+La política de privacidad describe el funcionamiento del sitio y la posible carga de tecnologías publicitarias de Google. Completar y verificar los datos de contacto del responsable antes de solicitar revisión de monetización.
+
+## Marca
+
+TikTok es una marca de su respectivo titular. Este proyecto no está afiliado, patrocinado ni aprobado por TikTok.
