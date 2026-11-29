@@ -22,7 +22,7 @@ function bitrateLabel(format){
 function renderQualityOptions(){
   qualityEl.replaceChildren();
   const choices=currentInfo?.qualityOptions||{};
-  const options=[{tier:'free',format:choices.free,label:'Gratis',detail:'Menor bitrate · Sin anuncio'}];
+  const options=[{tier:'free',format:choices.free,label:'Gratis',detail:'Menor nitidez · Sin anuncio'}];
   if(choices.premium)options.push({tier:'premium',format:choices.premium,label:choices.premium.resolution>=720?'HD':'Máxima',detail:'Mejor fuente · Ver anuncio'});
   options.forEach(({tier,format,label,detail})=>{
     const option=document.createElement('button');
@@ -43,7 +43,7 @@ function renderQualityOptions(){
   });
   if(!choices.premium){
     const note=document.createElement('p');note.className='quality-note';
-    note.textContent='La versión gratuita conserva el video completo, con menor bitrate. No hay una fuente HD superior disponible para este video.';
+    note.textContent='La versión gratuita conserva el video completo, pero con menor nitidez. No hay una fuente HD superior disponible para este video.';
     qualityEl.append(note);
   }
 }
