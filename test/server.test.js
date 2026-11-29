@@ -54,7 +54,7 @@ test('homepage is served with the new editorial guide', async () => {
 });
 
 test('legal and editorial pages are publicly accessible', async () => {
-  for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html', '/ads.txt', '/sitemap.xml']) {
+  for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html', '/guardar-tus-videos.html', '/controlar-descargas.html', '/derechos-de-autor.html', '/ads.txt', '/sitemap.xml']) {
     const response = await fetch(baseUrl + route);
     assert.equal(response.status, 200, route + ' should be accessible');
   }
