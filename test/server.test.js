@@ -57,5 +57,5 @@ test('the branded banner is served as a static asset', async () => {
   const response = await fetch(baseUrl + '/banner.svg');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
-  assert.match(await response.text(), /ClipSave/);
+  assert.match(await response.text(), /TikTok Downloader/);
 });
