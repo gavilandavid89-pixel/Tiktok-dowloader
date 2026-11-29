@@ -12,7 +12,7 @@ on:
       tiktok_url:
         description: TikTok video URL to compare through the Free and HD pipelines
         required: true
-        default: https://vt.tiktok.com/ZSsPfMosg/
+        default: https://vt.tiktok.com/ZSsUpX79D/
 
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
       - name: Read deployed app Free and HD source selections
         id: selection
         env:
-          TIKTOK_URL: \${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/' }}
           APP_URL: https://tiktok-downloader-gasv.onrender.com
         run: |
           set -euo pipefail
@@ -89,8 +89,8 @@ jobs:
 
       - name: Download Free through the real production endpoint
         env:
-          TIKTOK_URL: \${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
-          FORMAT_ID: \${{ steps.selection.outputs.free_id }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/' }}
+          FORMAT_ID: ${{ steps.selection.outputs.free_id }}
           APP_URL: https://tiktok-downloader-gasv.onrender.com
         run: |
           set -euo pipefail
@@ -107,14 +107,14 @@ jobs:
       - name: Download HD original source without re-encoding
         if: steps.selection.outputs.has_hd == 'true'
         env:
-          TIKTOK_URL: \${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
-          FORMAT_ID: \${{ steps.selection.outputs.hd_id }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/' }}
+          FORMAT_ID: ${{ steps.selection.outputs.hd_id }}
         run: |
           set -euo pipefail
           INFO=artifacts/tiktok-comparison/info.json
           HAS_AUDIO="$(jq -r --arg id "$FORMAT_ID" '.formats[] | select(.formatId == $id) | .hasAudio' "$INFO" | head -n 1)"
           SELECTOR="$FORMAT_ID"
-          if [ "$HAS_AUDIO" != "true" ]; then SELECTOR="\${FORMAT_ID}+bestaudio"; fi
+          if [ "$HAS_AUDIO" != "true" ]; then SELECTOR="${FORMAT_ID}+bestaudio"; fi
           SOURCE_PATH="$(yt-dlp --no-warnings --no-playlist --no-part --no-overwrites \
             --retries 2 --fragment-retries 2 --merge-output-format mp4 --remux-video mp4 \
             --format "$SELECTOR" --output 'artifacts/tiktok-comparison/hd-source.%(ext)s' \
@@ -233,7 +233,7 @@ jobs:
           print(json.dumps(metrics, indent=2))
           PY
         env:
-          HAS_HD: \${{ steps.selection.outputs.has_hd }}
+          HAS_HD: ${{ steps.selection.outputs.has_hd }}
 
       - name: Upload Free and HD comparison artifact
         if: always()
