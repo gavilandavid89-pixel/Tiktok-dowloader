@@ -4,56 +4,137 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101018">
-  <title>Descargar videos de TikTok online | Gratis y sin app</title>
-  <meta name="description" content="Descarga videos públicos de TikTok online desde tu celular o PC. Pega el enlace, elige una calidad disponible y guarda el video sin instalar aplicaciones.">
+  <meta name="description" content="Descarga videos propios o que tengas autorización para guardar. Pega el enlace de TikTok y elige una calidad disponible.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/styles.css" as="style">
   <link rel="stylesheet" href="/styles.css">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Descargar videos de TikTok online">
-  <meta property="og:description" content="Herramienta gratuita para descargar videos públicos de TikTok desde el navegador.">
+  <meta property="og:description" content="Herramienta gratuita e independiente para descargar videos públicos de TikTok desde el navegador.">
   <meta property="og:image" content="/banner.svg">
   <meta name="twitter:card" content="summary_large_image">
+  <title>Descargar videos de TikTok online | Gratis y sin app</title>
+  <script src="https://robinsads.com/ads.js" data-website-id="6b0bce84b3761ea51e75a590" data-automatic="true" async></script>
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"WebApplication","name":"TikTok Video Downloader","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Herramienta web para descargar videos públicos de TikTok."}
+  {"@context":"https://schema.org","@type":"WebApplication","name":"TikTok Downloader","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Herramienta web independiente para descargar videos públicos de TikTok."}
   </script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/" aria-label="Inicio"><span class="brand-mark">▶</span><span>Clip<span class="brand-accent">Save</span></span></a><span class="top-note">Herramienta online gratuita</span></header>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="TikTok Downloader, inicio">
+      <span class="brand-mark" aria-hidden="true">▶</span>
+      <span>TikTok <span class="brand-accent">Downloader</span></span>
+    </a>
+    <span class="top-note"><span class="top-note-dot" aria-hidden="true"></span> Herramienta online gratuita</span>
+  </header>
+
   <main>
-    <section class="hero">
-      <img class="hero-banner" src="/banner.svg" alt="Banner original de ClipSave para descargar videos públicos de TikTok">
+    <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <p class="eyebrow">RÁPIDO · SIMPLE · SIN INSTALAR</p>
-        <h1>Descargar videos de TikTok</h1>
-        <p class="lead">Guarda videos públicos de TikTok desde tu celular o computadora. Solo necesitas copiar y pegar el enlace.</p>
+        <p class="eyebrow">RÁPIDO <span>·</span> SIMPLE <span>·</span> SIN INSTALAR</p>
+        <h1 id="page-title">Descargar videos de <span>TikTok</span></h1>
+        <p class="lead">Guarda videos propios o que tengas permiso para descargar. Copia el enlace, pégalo aquí y revisa las calidades disponibles.</p>
+        <div class="hero-points" aria-label="Características">
+          <span><i aria-hidden="true">✓</i> Gratis</span>
+          <span><i aria-hidden="true">✓</i> Desde el navegador</span>
+          <span><i aria-hidden="true">✓</i> Sin registro</span>
+        </div>
       </div>
+
       <form id="download-form" class="download-card">
-        <label for="video-url">Enlace del video de TikTok</label>
-        <div class="input-row"><input id="video-url" name="url" type="url" placeholder="https://www.tiktok.com/@usuario/video/..." autocomplete="url" required><button id="analyze-btn" type="submit">Analizar video</button></div>
-        <p class="privacy-note"><span>🔒</span> No pedimos iniciar sesión ni tu contraseña.</p>
+        <div class="input-row">
+          <input id="video-url" name="url" type="url" placeholder="Pegar enlace" aria-label="Pegar enlace de TikTok" autocomplete="url" required>
+          <button id="analyze-btn" type="submit">Analizar <span aria-hidden="true">→</span></button>
+        </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
-        <section id="result" class="result" hidden>
-          <div class="video-info"><img id="thumbnail" alt="" hidden><div><h2 id="video-title">Video encontrado</h2><p id="video-author"></p></div></div>
-          <label for="quality">Calidad disponible</label>
-          <div class="input-row"><select id="quality"></select><button id="download-btn" type="button">Descargar</button></div>
+
+        <section id="result" class="result" hidden aria-live="polite">
+          <div class="video-info">
+            <img id="thumbnail" alt="" hidden>
+            <div class="video-copy">
+              <h3 id="video-title">Video encontrado</h3>
+              <p id="video-author"></p>
+            </div>
+          </div>
+          <div id="quality-summary" class="quality-summary" aria-live="polite"></div>
+          <div class="download-actions">
+            <button id="download-btn" class="download-quality-btn" type="button">Descargar ↓</button>
+            <button id="download-hd-btn" class="download-hd-btn" type="button">Descargar HD 👑</button>
+          </div>
         </section>
       </form>
-      <p class="under-form">Funciona desde Android, iPhone, Windows, Mac y otros dispositivos con navegador.</p>
+
+      <aside class="ad-placement ad-native" aria-label="Publicidad">
+        <p class="ad-label">Publicidad</p>
+        <script async fetchpriority="high" data-cfasync="false" src="https://bellnewyork.org/21/7925e1ccd3cc9ca2199590c3cd81b49c"></script>
+        <div id="container-7925e1ccd3cc9ca2199590c3cd81b49c"></div>
+      </aside>
+      <p class="device-note">Compatible con Android, iPhone, Windows y Mac.</p>
     </section>
-    <section class="how">
-      <h2>¿Cómo descargar un video?</h2>
-      <div class="steps"><article><span>01</span><h3>Copia el enlace</h3><p>Abre TikTok, toca compartir y copia el enlace de un video público.</p></article><article><span>02</span><h3>Pega y analiza</h3><p>Pega el enlace en el campo de arriba y espera a que aparezcan las calidades.</p></article><article><span>03</span><h3>Guarda el video</h3><p>Elige una calidad disponible y pulsa descargar para guardar el archivo.</p></article></div>
+
+    <section class="how" aria-labelledby="how-title">
+      <div class="section-heading">
+        <p class="section-kicker">ASÍ DE FÁCIL</p>
+        <h2 id="how-title">¿Cómo descargar un video?</h2>
+        <p>Solo necesitas el enlace del video que quieres guardar.</p>
+      </div>
+      <div class="steps">
+        <article class="step-card">
+          <span class="step-number">01</span>
+          <div class="step-visual step-visual-portrait"><img src="/images/paso-copiar-enlace.jpg" alt="Menú Compartir de TikTok con la opción Copiar enlace señalada, sin mostrar el video ni perfiles" width="112" height="164" loading="lazy"></div>
+          <h3>Copia el enlace</h3>
+          <p>En TikTok, toca Compartir y luego Copiar enlace.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">02</span>
+          <div class="step-visual"><img src="/images/paso-pegar-enlace.jpg" alt="Campo Pegar enlace y botón Analizar de nuestra web, con una flecha señalando el campo" width="280" height="111" loading="lazy"></div>
+          <h3>Pega y analiza</h3>
+          <p>Vuelve a nuestra web, pega el enlace y pulsa Analizar.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">03</span>
+          <div class="step-visual"><img src="/images/paso-descargar-video.jpg" alt="Selector de calidad disponible y botón Descargar de nuestra web, ambos señalados" width="280" height="121" loading="lazy"></div>
+          <h3>Elige calidad y descarga</h3>
+          <p>Elige Descargar para bajar el video directamente o Descargar HD para obtener la mejor calidad disponible.</p>
+        </article>
+      </div>
     </section>
-    <section class="faq">
-      <h2>Preguntas frecuentes</h2>
-      <details><summary>¿Necesito instalar una aplicación?</summary><p>No. La herramienta funciona desde el navegador del celular o la computadora.</p></details>
-      <details><summary>¿Puedo descargar videos privados?</summary><p>No. Solo procesamos videos públicos que se puedan consultar sin iniciar sesión.</p></details>
-      <details><summary>¿Qué calidad puedo elegir?</summary><p>Mostramos únicamente las calidades que TikTok entrega para ese video. La disponibilidad puede variar.</p></details>
-      <details><summary>¿Puedo usar los videos como quiera?</summary><p>Descargar un video no transfiere sus derechos. Respeta los derechos de autor y las condiciones de la plataforma antes de compartir o reutilizar contenido.</p></details>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="section-heading">
+        <p class="section-kicker">INFORMACIÓN</p>
+        <h2 id="faq-title">Preguntas frecuentes</h2>
+      </div>
+      <div class="faq-list">
+        <details><summary>¿Necesito instalar una aplicación?</summary><p>No. La herramienta funciona directamente desde el navegador del celular o la computadora.</p></details>
+        <details><summary>¿Puedo descargar videos privados?</summary><p>No. Solo procesamos videos accesibles sin iniciar sesión. Asegúrate de tener permiso del creador y respeta las condiciones de TikTok. No uses la herramienta para eludir restricciones de descarga.</p></details>
+        <details><summary>¿Qué calidad puedo elegir?</summary><p>Mostramos únicamente las calidades que TikTok entrega para ese video. La disponibilidad puede variar.</p></details>
+        <details><summary>¿Puedo usar los videos como quiera?</summary><p>Descargar un video no transfiere sus derechos ni sustituye el permiso del creador. Utiliza la herramienta únicamente con contenido propio o autorizado.</p></details>
+      </div>
     </section>
+
+    <aside class="ad-placement ad-mobile-banner" aria-label="Publicidad">
+      <p class="ad-label">Publicidad</p>
+      <div class="ad-banner-frame">
+        <script>
+          atOptions = {
+            'key' : '1744e2289e8a3902ce590b9d4539f219',
+            'format' : 'iframe',
+            'height' : 50,
+            'width' : 320,
+            'params' : {}
+          };
+        </script>
+        <script data-cfasync="false" src="https://bellnewyork.org/22/1744e2289e8a3902ce590b9d4539f219"></script>
+      </div>
+    </aside>
   </main>
-  <footer><p>ClipSave es un proyecto independiente y no está afiliado, patrocinado ni aprobado por TikTok.</p><p>Usa esta herramienta únicamente con contenido que tengas derecho a descargar.</p></footer>
+
+  <footer>
+    <a class="footer-brand" href="/">TikTok <span>Downloader</span></a>
+    <p>Herramienta independiente. No está afiliada, patrocinada ni aprobada por TikTok.</p>
+    <p>TikTok es una marca de su respectivo titular. Descarga solo contenido propio o autorizado. <a href="/contacto.html">Contacto</a> · <a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a></p>
+  </footer>
   <script src="/app.js" defer></script>
 </body>
 </html>

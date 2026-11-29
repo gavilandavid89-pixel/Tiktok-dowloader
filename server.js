@@ -62,8 +62,8 @@ async function validateTikTokUrl(value) {
   let parsed;
   try { parsed = new URL(String(value || '').trim()); }
   catch { throw new Error('Pega un enlace válido de TikTok.'); }
-  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || !isTikTokHost(parsed.hostname)) {
-    throw new Error('Por ahora solo aceptamos enlaces públicos de TikTok.');
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !isTikTokHost(parsed.hostname)) {
+    throw new Error('Por ahora solo aceptamos enlaces públicos de TikTok mediante HTTPS.');
   }
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
   if (net.isIP(host)) throw new Error('El enlace no es válido.');
@@ -116,7 +116,10 @@ function cleanError(detail) {
   return 'No se pudo procesar el video. Comprueba el enlace e inténtalo más tarde.';
 }
 function displayResolution(format) {
-  return Math.max(Number(format.width) || 0, Number(format.height) || 0);
+  const width = Number(format.width) || 0;
+  const height = Number(format.height) || 0;
+  if (!width || !height) return 0;
+  return Math.min(width, height);
 }
 function formatLabel(format) {
   const resolution = displayResolution(format);
@@ -124,7 +127,7 @@ function formatLabel(format) {
 }
 function normalizeInfo(raw) {
   const formats = (Array.isArray(raw.formats) ? raw.formats : [])
-    .filter(f => Number(f.height) > 0 && f.vcodec && f.vcodec !== 'none')
+    .filter(f => Number(f.width) > 0 && Number(f.height) > 0 && f.vcodec && f.vcodec !== 'none')
     .map(f => ({
       formatId: String(f.format_id || ''),
       height: Number(f.height),
@@ -138,7 +141,8 @@ function normalizeInfo(raw) {
     .sort((a, b) => displayResolution(b) - displayResolution(a) || b.bitrate - a.bitrate);
   const unique = new Map();
   for (const f of formats) {
-    const key = displayResolution(f) + ':' + f.hasAudio;
+    // Keep genuinely different sources, including same-resolution variants with different bitrates.
+    const key = [f.formatId, displayResolution(f), f.hasAudio, f.bitrate, f.ext].join(':');
     if (!unique.has(key)) unique.set(key, f);
   }
   return {
@@ -150,6 +154,45 @@ function normalizeInfo(raw) {
       ...f, quality: formatLabel(f), resolution: displayResolution(f)
     }))
   };
+}
+function compareFormatQuality(a, b) {
+  return b.resolution - a.resolution || b.bitrate - a.bitrate ||
+    (Number(b.filesize) || 0) - (Number(a.filesize) || 0);
+}
+function sameAspectRatio(a, b) {
+  const aw = Number(a?.width) || 0;
+  const ah = Number(a?.height) || 0;
+  const bw = Number(b?.width) || 0;
+  const bh = Number(b?.height) || 0;
+  if (!aw || !ah || !bw || !bh) return false;
+  const arA = aw / ah;
+  const arB = bw / bh;
+  return Math.abs(arA - arB) / Math.max(arA, arB) <= 0.01;
+}
+function selectQualityTiers(formats) {
+  const ranked = [...(formats || [])].sort(compareFormatQuality);
+  if (!ranked.length) return { free: null, premium: null };
+
+  const best = { ...ranked[0], transcode: false };
+  const premium = Number(best.resolution) >= 1080 ? { ...best } : null;
+  return { free: { ...best }, premium };
+}
+
+function runFfmpeg(args, timeoutMs = 8 * 60 * 1000) {
+  return new Promise((resolve, reject) => {
+    const binary = process.env.FFMPEG_BINARY || 'ffmpeg';
+    const child = spawn(binary, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    timer.unref?.();
+    child.stderr.on('data', chunk => { if (stderr.length < 128 * 1024) stderr += chunk.toString(); });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(/not found/i.test(stderr) ? 'No está disponible el codificador de video.' : 'No se pudo optimizar la versión gratuita.'));
+    });
+  });
 }
 async function getVideoInfo(url) {
   const cached = cache.get(url);
@@ -176,26 +219,93 @@ app.post('/api/info', infoLimiter, async (req, res) => {
     const url = await validateTikTokUrl(req.body?.url);
     const info = await getVideoInfo(url);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ...info, platform: 'tiktok' });
+    res.json({ ...info, qualityOptions: selectQualityTiers(info.formats), platform: 'tiktok' });
   } catch (err) {
     res.status(400).json({ error: err.message || 'No se pudo analizar el enlace.' });
   }
 });
-app.post('/api/download', async (req, res) => {
-  if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
+
+const REWARD_VERIFY_URL = 'https://robinsads.com/api/ads/reward/verify';
+const REWARD_WEBSITE_ID = '6b0bce84b3761ea51e75a590';
+const rewardSessions = new Map();
+const preparedDownloads = new Map();
+const PREPARED_TTL = 5 * 60 * 1000;
+const rewardLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Has solicitado demasiados anuncios. Inténtalo más tarde.' }
+});
+function videoFingerprint(url) {
+  return crypto.createHash('sha256').update(url).digest('hex');
+}
+app.post('/api/rewards/verify', rewardLimiter, async (req, res) => {
+  try {
+    const url = await validateTikTokUrl(req.body?.url);
+    const info = await getVideoInfo(url);
+    if (!selectQualityTiers(info.formats).premium) {
+      return res.status(400).json({ verified: false, error: 'Este video no tiene una fuente de 1080p o superior para desbloquear HD.' });
+    }
+    const rewardId = String(req.body?.rewardId || '');
+    const token = String(req.body?.token || '');
+    if (!/^[A-Za-z0-9._:-]{1,200}$/.test(rewardId) || token.length < 16 || token.length > 4096) {
+      return res.status(400).json({ error: 'La confirmación del anuncio no es válida.' });
+    }
+    if (rewardSessions.has(rewardId)) {
+      return res.status(409).json({ error: 'Esta recompensa ya fue utilizada.' });
+    }
+    const response = await fetch(REWARD_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ impressionId: rewardId, token })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.verified !== true) {
+      return res.status(403).json({ verified: false, error: 'Robins Ads no confirmó la visualización completa.' });
+    }
+    rewardSessions.set(rewardId, {
+      videoHash: videoFingerprint(url),
+      verifiedAt: Date.now(),
+      expiresAt: Date.now() + 15 * 60 * 1000
+    });
+    for (const [id, session] of rewardSessions) {
+      if (session.expiresAt < Date.now()) rewardSessions.delete(id);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ verified: true });
+  } catch (error) {
+    res.status(502).json({ verified: false, error: 'No pudimos verificar la recompensa con Robins Ads. Inténtalo nuevamente.' });
+  }
+});
+
+const downloadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Alcanzaste el límite temporal de descargas. Espera unos minutos e inténtalo de nuevo.' }
+});
+
+const prepareLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 4, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Has preparado demasiados videos. Espera unos minutos e inténtalo de nuevo.' }
+});
+app.post('/api/prepare', prepareLimiter, async (req, res) => {
   let tempDir;
-  let streaming = false;
-  const controller = new AbortController();
-  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
-  activeDownloads++;
+  let counted = false;
   try {
     const url = await validateTikTokUrl(req.body?.url);
     const requested = String(req.body?.formatId || '');
-    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a intentarlo.' });
+    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) {
+      return res.status(400).json({ error: 'Selecciona una calidad válida.' });
+    }
     const info = await getVideoInfo(url);
     const selected = info.formats.find(f => f.formatId === requested);
-    if (!selected) return res.status(400).json({ error: 'Esa calidad ya no está disponible. Analiza el video otra vez.' });
-    tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
+    const tiers = selectQualityTiers(info.formats);
+    if (!selected || !tiers.premium || selected.formatId !== tiers.premium.formatId) {
+      return res.status(400).json({ error: 'La preparación anticipada solo está disponible para la mejor fuente real de este video.' });
+    }
+    if (activeDownloads >= MAX_ACTIVE) {
+      return res.status(503).json({ error: 'El servidor está ocupado. Inténtalo nuevamente en unos segundos.' });
+    }
+    activeDownloads++;
+    counted = true;
+    tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-prepared-'));
     const output = path.join(tempDir, 'video.%(ext)s');
     const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
     await runYtDlp([
@@ -203,14 +313,109 @@ app.post('/api/download', async (req, res) => {
       '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
       '--format', selector, '--output', output, '--user-agent', USER_AGENT,
       '--socket-timeout', '30', '--', url
-    ], { timeoutMs: 12 * 60 * 1000, signal: controller.signal });
+    ], { timeoutMs: 12 * 60 * 1000 });
+    const names = await fs.promises.readdir(tempDir);
+    const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
+    if (!file) throw new Error('No se pudo preparar el archivo de video.');
+    const fullPath = path.join(tempDir, file);
+    const stat = await fs.promises.stat(fullPath);
+    if (!stat.size) throw new Error('El archivo preparado está vacío.');
+    const preparationId = crypto.randomBytes(24).toString('hex');
+    preparedDownloads.set(preparationId, {
+      tempDir, file, urlHash: videoFingerprint(url), formatId: selected.formatId,
+      resolution: selected.resolution, expiresAt: Date.now() + PREPARED_TTL
+    });
+    tempDir = null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ready: true, preparationId, expiresIn: PREPARED_TTL });
+  } catch (error) {
+    res.status(502).json({ error: error.message || 'No se pudo preparar el video.' });
+  } finally {
+    if (counted) activeDownloads = Math.max(0, activeDownloads - 1);
+    if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+app.delete('/api/prepare/:id', (req, res) => {
+  const prepared = preparedDownloads.get(String(req.params.id || ''));
+  if (prepared) {
+    preparedDownloads.delete(String(req.params.id));
+    fs.promises.rm(prepared.tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+  res.status(204).end();
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, prepared] of preparedDownloads) {
+    if (prepared.expiresAt <= now) {
+      preparedDownloads.delete(id);
+      fs.promises.rm(prepared.tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}, 60 * 1000).unref();
+
+async function handleDownload(req, res, tier) {
+  if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
+  let tempDir;
+  let streaming = false;
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  activeDownloads++;
+  try {
+    let url;
+    try {
+      url = await validateTikTokUrl(req.body?.url);
+    } catch (validationError) {
+      return res.status(400).json({ error: validationError.message || 'Pega un enlace válido de TikTok.' });
+    }
+    const requested = String(req.body?.formatId || '');
+    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a intentarlo.' });
+    const info = await getVideoInfo(url);
+    const tiers = selectQualityTiers(info.formats);
+    const expected = tier === 'free' ? tiers.free : tiers.premium;
+    const selected = info.formats.find(f => f.formatId === requested);
+    if (!selected || !expected || expected.formatId !== requested) {
+      return res.status(400).json({ error: 'La fuente seleccionada ya no coincide con la calidad disponible. Analiza el video otra vez.' });
+    }
+    if (tier === 'premium') {
+      const rewardId = String(req.body?.rewardId || '');
+      const session = rewardSessions.get(rewardId);
+      if (!session || session.expiresAt < Date.now() || session.videoHash !== videoFingerprint(url)) {
+        return res.status(403).json({ error: 'Desbloquea HD viendo un anuncio para este video.' });
+      }
+      if (session.expiresAt <= Date.now() || !session.verifiedAt) {
+        return res.status(403).json({ error: 'La recompensa no es válida. Vuelve a ver el anuncio.' });
+      }
+    }
+    const preparationId = tier === 'premium' ? String(req.body?.preparationId || '') : '';
+    if (preparationId) {
+      const prepared = preparedDownloads.get(preparationId);
+      if (!prepared || prepared.expiresAt <= Date.now() ||
+          prepared.urlHash !== videoFingerprint(url) || prepared.formatId !== selected.formatId) {
+        return res.status(409).json({ error: 'El video preparado ya no está disponible. Vuelve a intentarlo.' });
+      }
+      preparedDownloads.delete(preparationId);
+      tempDir = prepared.tempDir;
+    } else {
+      tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
+      const output = path.join(tempDir, 'video.%(ext)s');
+      const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
+      await runYtDlp([
+        '--no-warnings', '--no-playlist', '--no-part', '--no-overwrites',
+        '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
+        '--format', selector, '--output', output, '--user-agent', USER_AGENT,
+        '--socket-timeout', '30', '--', url
+      ], { timeoutMs: 12 * 60 * 1000, signal: controller.signal });
+    }
     const names = await fs.promises.readdir(tempDir);
     const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
     if (!file) throw new Error('La descarga no produjo un archivo de video válido.');
-    const fullPath = path.join(tempDir, file);
+    let fullPath = path.join(tempDir, file);
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
-    const asciiName = 'tiktok-video-' + selected.resolution + 'p.mp4';
+    const outputResolution = tier === 'free' ? tiers.free.resolution : selected.resolution;
+    const asciiName = 'tiktok-video-' + outputResolution + 'p-' + tier + '.mp4';
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Content-Disposition', 'attachment; filename="' + asciiName + '"');
@@ -232,7 +437,11 @@ app.post('/api/download', async (req, res) => {
     if (!streaming) activeDownloads = Math.max(0, activeDownloads - 1);
     if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
-});
+}
+// Legacy endpoint remains free-only; it cannot unlock premium downloads.
+app.post('/api/download', downloadLimiter, (req, res) => handleDownload(req, res, 'free'));
+app.post('/api/download/free', downloadLimiter, (req, res) => handleDownload(req, res, 'free'));
+app.post('/api/download/premium', downloadLimiter, (req, res) => handleDownload(req, res, 'premium'));
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Ruta API no encontrada.' });
   res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
@@ -240,5 +449,8 @@ app.use((req, res) => {
 if (require.main === module) {
   app.listen(PORT, () => console.log('TikTok Downloader activo en puerto ' + PORT));
 }
+
+app.locals.normalizeInfo = normalizeInfo;
+app.locals.selectQualityTiers = selectQualityTiers;
 
 module.exports = app;

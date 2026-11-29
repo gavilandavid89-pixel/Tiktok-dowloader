@@ -1,0 +1,31 @@
+name: Free and HD quality regression tests
+
+on:
+  push:
+    branches:
+      - feature/tiktok-downloader-descriptive-brand
+    paths:
+      - server.js
+      - test/**
+      - package.json
+      - .github/workflows/free-hd-quality-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/tiktok-downloader-descriptive-brand
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run API and Free/HD regression tests
+        run: npm test

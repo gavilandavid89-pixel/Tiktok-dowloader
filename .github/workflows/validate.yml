@@ -16,29 +16,29 @@ jobs:
         with:
           node-version: 22
       - name: Validate JavaScript syntax
-        run: node --check server.js && node --check public/app.js
+        run: node --check server.js && node --check test/server.test.js && node --check scripts/mobile-browser.cjs
       - name: Install dependencies
         run: npm install --ignore-scripts
-      - name: Run API smoke tests
+      - name: Run API and page smoke tests
         run: npm test
       - name: Verify app dependencies
         run: npm ls --depth=0
       - name: Build Docker image
-        run: docker build -t tiktok-downloader:ci .
+        run: docker build -t video-guide:ci .
       - name: Run Docker container smoke test
         shell: bash
         run: |
           set -euo pipefail
-          docker run --detach --name tiktok-downloader-ci --publish 127.0.0.1:3000:3000 tiktok-downloader:ci
+          docker run --detach --name video-guide-ci --publish 127.0.0.1:3000:3000 video-guide:ci
           cleanup() {
-            docker logs tiktok-downloader-ci || true
-            docker rm --force tiktok-downloader-ci || true
+            docker logs video-guide-ci || true
+            docker rm --force video-guide-ci || true
           }
           trap cleanup EXIT
 
           ready=false
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/tiktok-health.json; then
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/video-guide-health.json; then
               ready=true
               break
             fi
@@ -50,6 +50,7 @@ jobs:
             exit 1
           fi
 
-          grep --quiet '"ok":true' /tmp/tiktok-health.json
-          curl --fail --silent http://127.0.0.1:3000/banner.svg --output /dev/null
-          echo "Docker respondió correctamente: API de salud y banner disponibles."
+          grep --quiet '"ok":true' /tmp/video-guide-health.json
+          curl --fail --silent http://127.0.0.1:3000/privacidad.html --output /dev/null
+          curl --fail --silent http://127.0.0.1:3000/robots.txt --output /dev/null
+          echo "Docker respondió correctamente: API, páginas legales y ads.txt disponibles."

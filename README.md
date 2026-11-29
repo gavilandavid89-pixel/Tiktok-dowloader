@@ -1,29 +1,49 @@
 # TikTok Downloader
 
-Sitio independiente para descargar videos **públicos** de TikTok, sin registro.
+Herramienta web independiente en español para analizar enlaces de TikTok y descargar archivos MP4 en las calidades que el extractor detecta. El uso está limitado a contenido propio o para el que la persona tenga autorización.
 
-## Alcance inicial
-- Solo enlaces públicos de TikTok.
-- No se solicitan cuentas, contraseñas ni cookies.
-- No se intenta acceder a videos privados, restringidos o que requieran iniciar sesión.
-- La descarga gratuita debe seguir disponible; no se condiciona a hacer clic en anuncios.
-- La calidad HD/recompensada se añadirá únicamente si el extractor confirma una pista de mayor calidad y existe un proveedor de anuncios recompensados compatible.
+## Funciones
 
-## Desarrollo
-Requiere Node.js 20+, FFmpeg y yt-dlp.
+- Pegar un enlace HTTPS de TikTok.
+- Consultar metadatos y formatos disponibles con yt-dlp.
+- Elegir la calidad detectada.
+- Descargar el archivo MP4, combinando audio y video con FFmpeg cuando corresponde.
+- Sin cuentas, registro ni contraseñas de TikTok.
+- Límites de solicitudes y validación de enlaces para reducir abuso.
+
+## Límites de uso
+
+- No admite videos privados ni contenido que requiera iniciar sesión.
+- No debe utilizarse para eludir restricciones de descarga, DRM o controles de acceso.
+- Descargar un archivo no transfiere derechos de autor. El usuario debe tener autorización para guardar y reutilizar el contenido.
+- La disponibilidad de extracción puede cambiar cuando TikTok modifica su plataforma.
+
+## Desarrollo local
+
+Requiere Node.js 20+, Python 3.11+, yt-dlp y FFmpeg.
 
 ```bash
 npm install
 npm start
+npm test
 ```
 
-Configurar `YTDLP_BINARY` si yt-dlp no está en `/usr/local/bin/yt-dlp`.
+Configurar `PORT` si el entorno lo requiere. El Dockerfile instala FFmpeg y yt-dlp.
+
+## API
+
+- `GET /api/health` — estado del servicio.
+- `POST /api/info` — analiza un enlace de TikTok y devuelve metadatos y formatos.
+- `POST /api/download` — recibe `url` y `formatId`, y responde con el MP4.
 
 ## Despliegue
-Incluye Dockerfile para Render. Configurar el servicio como Docker y usar `PORT` proporcionado por Render. No guardar secretos en el repositorio.
 
-## Estado
-Proyecto inicial separado del descargador multiplaforma. Antes de producción se deben probar enlaces normales y cortos, calidades, audio, descargas en Android y límites de recursos del servicio.
+Incluye Dockerfile y configuración para Render. El servicio usa `/api/health` como comprobación de estado y limita las descargas simultáneas.
 
-## Aviso
-Este proyecto no está afiliado, patrocinado ni aprobado por TikTok. El usuario debe tener derecho a descargar y reutilizar el contenido.
+## Monetización
+
+No hay una red publicitaria activa en este momento. Se evaluarán proveedores y sus políticas antes de incorporar scripts o formatos publicitarios.
+
+## Marca
+
+TikTok es una marca de su respectivo titular. Este proyecto no está afiliado, patrocinado ni aprobado por TikTok.

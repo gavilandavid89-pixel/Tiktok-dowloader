@@ -1,0 +1,40 @@
+name: Mobile browser experience
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "server.js"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/mobile-browser.cjs"
+      - ".github/workflows/mobile-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pixel-7-browser-check:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install application dependencies
+        run: npm install --ignore-scripts
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Test responsive downloader and legal navigation
+        run: node scripts/mobile-browser.cjs
+      - name: Upload visual review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-guide-visual-review
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
