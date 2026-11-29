@@ -90,7 +90,7 @@ async function waitForServer() {
     assert.equal(dimensions.stepColumns.trim().split(/\s+/).length, 1, `Mobile steps should stack: ${JSON.stringify(dimensions)}`);
 
     await page.locator('#video-url').fill('https://www.tiktok.com/@demo/video/123456789');
-    await page.getByRole('button', { name: /Analizar video/ }).tap();
+    await page.getByRole('button', { name: /Analizar/ }).tap();
     await page.getByText('Video encontrado. Elige una de las calidades disponibles.').waitFor();
     assert.equal(await page.locator('#quality option').count(), 1);
     assert.match(await page.locator('#quality').inputValue(), /mock-1080/);
