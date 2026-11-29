@@ -418,7 +418,7 @@ async function handleDownload(req, res, tier) {
       const optimizedPath = path.join(tempDir, 'video-free.mp4');
       const args = ['-y', '-i', fullPath, '-map', '0:v:0', '-map', '0:a?', '-vf',
         "scale='if(gte(iw,ih),min(iw,1280),-2)':'if(gte(iw,ih),-2,min(ih,1280))'",
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30'];
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32'];
       if (selected.bitrate > 0) {
         const targetKbps = Math.max(100, Math.floor(selected.bitrate * 0.6));
         args.push('-b:v', targetKbps + 'k', '-maxrate', targetKbps + 'k', '-bufsize', (targetKbps * 2) + 'k');
