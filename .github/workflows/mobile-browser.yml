@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - name: Install application dependencies
-        run: npm ci
+        run: npm install --ignore-scripts
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
