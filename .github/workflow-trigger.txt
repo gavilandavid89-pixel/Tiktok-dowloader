@@ -1,1 +1,1 @@
-Temporary marker to start the Free vs HD comparison workflow from the feature branch. Safe to delete after the run.
+Trigger Free vs HD comparison after making HD optional for videos without a real 1080p+ source.
