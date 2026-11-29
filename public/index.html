@@ -19,40 +19,107 @@
   </script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/" aria-label="TikTok Downloader, inicio"><span class="brand-mark">▶</span><span>TikTok <span class="brand-accent">Downloader</span></span></a><span class="top-note">Herramienta online gratuita</span></header>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="TikTok Downloader, inicio">
+      <span class="brand-mark" aria-hidden="true">▶</span>
+      <span>TikTok <span class="brand-accent">Downloader</span></span>
+    </a>
+    <span class="top-note"><span class="top-note-dot" aria-hidden="true"></span> Herramienta online gratuita</span>
+  </header>
+
   <main>
-    <section class="hero">
-      <img class="hero-banner" src="/banner.svg" alt="TikTok Downloader, herramienta independiente para descargar videos públicos">
+    <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <p class="eyebrow">RÁPIDO · SIMPLE · SIN INSTALAR</p>
-        <h1>Descargar videos de TikTok</h1>
-        <p class="lead">Guarda videos públicos de TikTok desde tu celular o computadora. Solo necesitas copiar y pegar el enlace.</p>
+        <p class="eyebrow">RÁPIDO <span>·</span> SIMPLE <span>·</span> SIN INSTALAR</p>
+        <h1 id="page-title">Descargar videos de <span>TikTok</span></h1>
+        <p class="lead">Guarda videos públicos en unos pocos pasos. Copia el enlace, pégalo aquí y descarga desde tu celular o computadora.</p>
+        <div class="hero-points" aria-label="Características">
+          <span><i aria-hidden="true">✓</i> Gratis</span>
+          <span><i aria-hidden="true">✓</i> Desde el navegador</span>
+          <span><i aria-hidden="true">✓</i> Sin registro</span>
+        </div>
       </div>
+
       <form id="download-form" class="download-card">
-        <label for="video-url">Enlace del video de TikTok</label>
-        <div class="input-row"><input id="video-url" name="url" type="url" placeholder="https://www.tiktok.com/@usuario/video/..." autocomplete="url" required><button id="analyze-btn" type="submit">Analizar video</button></div>
+        <div class="form-heading">
+          <span class="form-icon" aria-hidden="true">↧</span>
+          <div>
+            <h2>Descarga tu video</h2>
+            <p>Pega el enlace del video público de TikTok</p>
+          </div>
+        </div>
+        <label for="video-url">Enlace del video</label>
+        <div class="input-row">
+          <input id="video-url" name="url" type="url" placeholder="https://www.tiktok.com/@usuario/video/..." autocomplete="url" required>
+          <button id="analyze-btn" type="submit">Analizar video <span aria-hidden="true">→</span></button>
+        </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
-        <section id="result" class="result" hidden>
-          <div class="video-info"><img id="thumbnail" alt="" hidden><div><h2 id="video-title">Video encontrado</h2><p id="video-author"></p></div></div>
+
+        <section id="result" class="result" hidden aria-live="polite">
+          <div class="video-info">
+            <img id="thumbnail" alt="" hidden>
+            <div class="video-copy">
+              <h3 id="video-title">Video encontrado</h3>
+              <p id="video-author"></p>
+            </div>
+          </div>
           <label for="quality">Calidad disponible</label>
-          <div class="input-row"><select id="quality"></select><button id="download-btn" type="button">Descargar</button></div>
+          <div class="input-row">
+            <select id="quality"></select>
+            <button id="download-btn" type="button">Descargar <span aria-hidden="true">↓</span></button>
+          </div>
         </section>
       </form>
-      <p class="under-form">Funciona desde Android, iPhone, Windows, Mac y otros dispositivos con navegador.</p>
+      <p class="device-note">Compatible con Android, iPhone, Windows y Mac.</p>
     </section>
-    <section class="how">
-      <h2>¿Cómo descargar un video?</h2>
-      <div class="steps"><article><span>01</span><h3>Copia el enlace</h3><p>Abre TikTok, toca compartir y copia el enlace de un video público.</p></article><article><span>02</span><h3>Pega y analiza</h3><p>Pega el enlace en el campo de arriba y espera a que aparezcan las calidades.</p></article><article><span>03</span><h3>Guarda el video</h3><p>Elige una calidad disponible y pulsa descargar para guardar el archivo.</p></article></div>
+
+    <section class="how" aria-labelledby="how-title">
+      <div class="section-heading">
+        <p class="section-kicker">ASÍ DE FÁCIL</p>
+        <h2 id="how-title">¿Cómo descargar un video?</h2>
+        <p>Solo necesitas el enlace del video que quieres guardar.</p>
+      </div>
+      <div class="steps">
+        <article class="step-card">
+          <span class="step-number">01</span>
+          <div class="step-icon" aria-hidden="true">↗</div>
+          <h3>Copia el enlace</h3>
+          <p>Abre TikTok, toca compartir y copia el enlace de un video público.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">02</span>
+          <div class="step-icon" aria-hidden="true">⌕</div>
+          <h3>Pega y analiza</h3>
+          <p>Pega el enlace en el campo de arriba y revisa las calidades disponibles.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">03</span>
+          <div class="step-icon" aria-hidden="true">↓</div>
+          <h3>Guarda el video</h3>
+          <p>Elige una calidad disponible y pulsa descargar para guardar el archivo.</p>
+        </article>
+      </div>
     </section>
-    <section class="faq">
-      <h2>Preguntas frecuentes</h2>
-      <details><summary>¿Necesito instalar una aplicación?</summary><p>No. La herramienta funciona desde el navegador del celular o la computadora.</p></details>
-      <details><summary>¿Puedo descargar videos privados?</summary><p>No. Solo procesamos videos públicos que se puedan consultar sin iniciar sesión.</p></details>
-      <details><summary>¿Qué calidad puedo elegir?</summary><p>Mostramos únicamente las calidades que TikTok entrega para ese video. La disponibilidad puede variar.</p></details>
-      <details><summary>¿Puedo usar los videos como quiera?</summary><p>Descargar un video no transfiere sus derechos. Respeta los derechos de autor y las condiciones de la plataforma antes de compartir o reutilizar contenido.</p></details>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="section-heading">
+        <p class="section-kicker">INFORMACIÓN</p>
+        <h2 id="faq-title">Preguntas frecuentes</h2>
+      </div>
+      <div class="faq-list">
+        <details><summary>¿Necesito instalar una aplicación?</summary><p>No. La herramienta funciona directamente desde el navegador del celular o la computadora.</p></details>
+        <details><summary>¿Puedo descargar videos privados?</summary><p>No. Solo procesamos videos públicos que se puedan consultar sin iniciar sesión.</p></details>
+        <details><summary>¿Qué calidad puedo elegir?</summary><p>Mostramos únicamente las calidades que TikTok entrega para ese video. La disponibilidad puede variar.</p></details>
+        <details><summary>¿Puedo usar los videos como quiera?</summary><p>Descargar un video no transfiere sus derechos. Respeta los derechos de autor y las condiciones de la plataforma antes de compartir o reutilizar contenido.</p></details>
+      </div>
     </section>
   </main>
-  <footer><p>TikTok Downloader es una herramienta independiente y no está afiliada, patrocinada ni aprobada por TikTok.</p><p>TikTok es una marca de su respectivo titular. Usa esta herramienta únicamente con contenido que tengas derecho a descargar.</p></footer>
+
+  <footer>
+    <a class="footer-brand" href="/">TikTok <span>Downloader</span></a>
+    <p>Herramienta independiente. No está afiliada, patrocinada ni aprobada por TikTok.</p>
+    <p>TikTok es una marca de su respectivo titular. Usa esta herramienta únicamente con contenido que tengas derecho a descargar.</p>
+  </footer>
   <script src="/app.js" defer></script>
 </body>
 </html>
