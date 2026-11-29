@@ -28,7 +28,7 @@ jobs:
         run: npm install --ignore-scripts
       - name: Install Playwright
         run: npm install --no-save --no-package-lock playwright@1.56.1
-      - name: Test responsive guide and legal navigation
+      - name: Test responsive downloader and legal navigation
         run: node scripts/mobile-browser.cjs
       - name: Upload visual review screenshots
         if: always()
