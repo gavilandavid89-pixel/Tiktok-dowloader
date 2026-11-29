@@ -142,7 +142,8 @@ function normalizeInfo(raw) {
     .sort((a, b) => displayResolution(b) - displayResolution(a) || b.bitrate - a.bitrate);
   const unique = new Map();
   for (const f of formats) {
-    const key = displayResolution(f) + ':' + f.hasAudio;
+    // Keep genuinely different sources, including same-resolution variants with different bitrates.
+    const key = [f.formatId, displayResolution(f), f.hasAudio, f.bitrate, f.ext].join(':');
     if (!unique.has(key)) unique.set(key, f);
   }
   return {
@@ -153,6 +154,23 @@ function normalizeInfo(raw) {
     formats: [...unique.values()].map(f => ({
       ...f, quality: formatLabel(f), resolution: displayResolution(f)
     }))
+  };
+}
+function compareFormatQuality(a, b) {
+  return b.resolution - a.resolution || b.bitrate - a.bitrate ||
+    (Number(b.filesize) || 0) - (Number(a.filesize) || 0);
+}
+function selectQualityTiers(formats) {
+  const ranked = [...(formats || [])].sort(compareFormatQuality);
+  if (!ranked.length) return { free: null, premium: null };
+  const premium = ranked[0];
+  // Free prefers the best real source at or below 720p. If none exists,
+  // use the best genuinely lower-ranked source; never synthesize quality.
+  const free = ranked.find(f => f.formatId !== premium.formatId && f.resolution <= 720) ||
+    ranked.find(f => f.formatId !== premium.formatId);
+  return {
+    free: free || premium,
+    premium: free ? premium : null
   };
 }
 async function getVideoInfo(url) {
@@ -180,7 +198,7 @@ app.post('/api/info', infoLimiter, async (req, res) => {
     const url = await validateTikTokUrl(req.body?.url);
     const info = await getVideoInfo(url);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ...info, platform: 'tiktok' });
+    res.json({ ...info, qualityOptions: selectQualityTiers(info.formats), platform: 'tiktok' });
   } catch (err) {
     res.status(400).json({ error: err.message || 'No se pudo analizar el enlace.' });
   }
@@ -253,8 +271,9 @@ app.post('/api/prepare', prepareLimiter, async (req, res) => {
     }
     const info = await getVideoInfo(url);
     const selected = info.formats.find(f => f.formatId === requested);
-    if (!selected || selected.resolution < 720) {
-      return res.status(400).json({ error: 'La preparación anticipada solo está disponible para calidades HD.' });
+    const tiers = selectQualityTiers(info.formats);
+    if (!selected || !tiers.premium || selected.formatId !== tiers.premium.formatId) {
+      return res.status(400).json({ error: 'La preparación anticipada solo está disponible para la mejor fuente real de este video.' });
     }
     if (activeDownloads >= MAX_ACTIVE) {
       return res.status(503).json({ error: 'El servidor está ocupado. Inténtalo nuevamente en unos segundos.' });
@@ -311,7 +330,7 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
-app.post('/api/download', downloadLimiter, async (req, res) => {
+async function handleDownload(req, res, tier) {
   if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
   let tempDir;
   let streaming = false;
@@ -328,9 +347,13 @@ app.post('/api/download', downloadLimiter, async (req, res) => {
     const requested = String(req.body?.formatId || '');
     if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a intentarlo.' });
     const info = await getVideoInfo(url);
-const selected = info.formats.find(f => f.formatId === requested);
-    if (!selected) return res.status(400).json({ error: 'Esa calidad ya no está disponible. Analiza el video otra vez.' });
-    if (selected.resolution >= 720) {
+    const tiers = selectQualityTiers(info.formats);
+    const expected = tier === 'free' ? tiers.free : tiers.premium;
+    const selected = info.formats.find(f => f.formatId === requested);
+    if (!selected || !expected || expected.formatId !== requested) {
+      return res.status(400).json({ error: 'La fuente seleccionada ya no coincide con la calidad disponible. Analiza el video otra vez.' });
+    }
+    if (tier === 'premium') {
       const rewardId = String(req.body?.rewardId || '');
       const session = rewardSessions.get(rewardId);
       if (!session || session.expiresAt < Date.now() || session.videoHash !== videoFingerprint(url)) {
@@ -340,7 +363,7 @@ const selected = info.formats.find(f => f.formatId === requested);
         return res.status(403).json({ error: 'La recompensa no es válida. Vuelve a ver el anuncio.' });
       }
     }
-    const preparationId = String(req.body?.preparationId || '');
+    const preparationId = tier === 'premium' ? String(req.body?.preparationId || '') : '';
     if (preparationId) {
       const prepared = preparedDownloads.get(preparationId);
       if (!prepared || prepared.expiresAt <= Date.now() ||
@@ -366,7 +389,7 @@ const selected = info.formats.find(f => f.formatId === requested);
     const fullPath = path.join(tempDir, file);
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
-    const asciiName = 'tiktok-video-' + selected.resolution + 'p.mp4';
+    const asciiName = 'tiktok-video-' + selected.resolution + 'p-' + tier + '.mp4';
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Content-Disposition', 'attachment; filename="' + asciiName + '"');
@@ -388,7 +411,9 @@ const selected = info.formats.find(f => f.formatId === requested);
     if (!streaming) activeDownloads = Math.max(0, activeDownloads - 1);
     if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
-});
+}
+app.post('/api/download/free', downloadLimiter, (req, res) => handleDownload(req, res, 'free'));
+app.post('/api/download/premium', downloadLimiter, (req, res) => handleDownload(req, res, 'premium'));
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Ruta API no encontrada.' });
   res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
@@ -398,5 +423,6 @@ if (require.main === module) {
 }
 
 app.locals.normalizeInfo = normalizeInfo;
+app.locals.selectQualityTiers = selectQualityTiers;
 
 module.exports = app;
