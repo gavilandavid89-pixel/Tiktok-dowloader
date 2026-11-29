@@ -2,7 +2,6 @@ const form=document.querySelector('#download-form');
 const urlInput=document.querySelector('#video-url');
 const analyzeBtn=document.querySelector('#analyze-btn');
 const downloadBtn=document.querySelector('#download-btn');
-const unlockBtn=document.querySelector('#unlock-hd-btn');
 const statusEl=document.querySelector('#status');
 const resultEl=document.querySelector('#result');
 const qualityEl=document.querySelector('#quality-options');
@@ -37,8 +36,7 @@ function renderQualityOptions(){
 function updateQualityControls(){
   const selected=selectedFormat();
   const needsReward=Boolean(selected&&selected.resolution>=720);
-  unlockBtn.hidden=!needsReward||hdUnlocked;
-  downloadBtn.textContent=needsReward&&!hdUnlocked?'🔒 Desbloquear calidad':'Descargar ↓';
+  downloadBtn.textContent=needsReward&&!hdUnlocked?'◀️ Ver anuncio':'Descargar ↓';
   qualityEl.querySelectorAll('.quality-option').forEach(option=>{
     const active=option.dataset.formatId===selectedFormatId;
     option.classList.toggle('selected',active);
@@ -69,41 +67,41 @@ qualityEl.addEventListener('click',event=>{
   selectedFormatId=option.dataset.formatId;
   updateQualityControls();
 });
-unlockBtn.addEventListener('click',async()=>{
-  if(!currentInfo||rewardPolling||hdUnlocked)return;
-  rewardPolling=true;unlockBtn.disabled=true;unlockBtn.textContent='Preparando anuncio…';
-  const popup=window.open('about:blank','robinads_reward');
-  try{
-    const response=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim()})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||'No hay anuncios disponibles ahora.');
-    rewardId=data.id;
-    if(!popup)throw new Error('El navegador bloqueó la ventana del anuncio. Permite las ventanas emergentes e inténtalo otra vez.');
-    popup.location.href=data.popupUrl;
-    status('Anuncio abierto. Esperando la confirmación…');
-    unlockBtn.textContent='Esperando verificación…';
-    for(let attempt=0;attempt<180;attempt++){
-      await new Promise(resolve=>setTimeout(resolve,5000));
-      const check=await fetch('/api/rewards/'+encodeURIComponent(rewardId),{cache:'no-store'});
-      const result=await check.json().catch(()=>({}));
-      if(!check.ok)throw new Error(result.error||'No se pudo comprobar la recompensa.');
-      if(result.status==='verified'){
-        hdUnlocked=true;renderQualityOptions();updateQualityControls();status('¡Calidades desbloqueadas!');break;
-      }
-      if(result.status==='expired'||result.status==='rejected')throw new Error('El anuncio no se completó o no pudo verificarse. Las calidades siguen bloqueadas.');
-    }
-    if(!hdUnlocked)throw new Error('La verificación tardó demasiado. Vuelve a intentarlo.');
-  }catch(error){
-    if(popup&&!popup.closed)popup.close();
-    rewardId=null;status(error.message||'No se pudo desbloquear HD.',true);
-  }finally{
-    rewardPolling=false;unlockBtn.disabled=false;unlockBtn.textContent='▶ Ver anuncio para desbloquear';updateQualityControls();
-  }
-});
 downloadBtn.addEventListener('click',async()=>{
   if(!currentInfo)return;
   const selected=selectedFormat();
   if(!selected)return;
-  if(selected.resolution>=720&&!hdUnlocked){status('Mira el anuncio para desbloquear esta calidad.',true);return}
+  if(selected.resolution>=720&&!hdUnlocked){
+    if(rewardPolling)return;
+    rewardPolling=true;downloadBtn.disabled=true;downloadBtn.textContent='Preparando anuncio…';
+    const popup=window.open('about:blank','robinads_reward');
+    try{
+      const response=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim()})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'No hay anuncios disponibles ahora.');
+      rewardId=data.id;
+      if(!popup)throw new Error('El navegador bloqueó la ventana del anuncio. Permite las ventanas emergentes e inténtalo otra vez.');
+      popup.location.href=data.popupUrl;
+      status('Anuncio abierto. Esperando la confirmación…');
+      downloadBtn.textContent='Esperando verificación…';
+      for(let attempt=0;attempt<180;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        const check=await fetch('/api/rewards/'+encodeURIComponent(rewardId),{cache:'no-store'});
+        const result=await check.json().catch(()=>({}));
+        if(!check.ok)throw new Error(result.error||'No se pudo comprobar la recompensa.');
+        if(result.status==='verified'){
+          hdUnlocked=true;renderQualityOptions();status('¡Calidad desbloqueada! Ahora puedes descargar.');break;
+        }
+        if(result.status==='expired'||result.status==='rejected')throw new Error('El anuncio no se completó o no pudo verificarse. La calidad sigue bloqueada.');
+      }
+      if(!hdUnlocked)throw new Error('La verificación tardó demasiado. Vuelve a intentarlo.');
+    }catch(error){
+      if(popup&&!popup.closed)popup.close();
+      rewardId=null;status(error.message||'No se pudo desbloquear la calidad.',true);
+    }finally{
+      rewardPolling=false;downloadBtn.disabled=false;updateQualityControls();
+    }
+    return;
+  }
   downloadBtn.disabled=true;downloadBtn.textContent='Preparando…';status('Preparando tu archivo. No cierres esta pestaña.');
   try{
     const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim(),formatId:selectedFormatId,rewardId:selected.resolution>=720?rewardId:null})});
