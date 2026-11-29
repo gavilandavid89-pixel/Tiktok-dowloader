@@ -74,6 +74,7 @@ downloadBtn.addEventListener('click',async()=>{
   if(selected.resolution>=720&&!hdUnlocked){
     if(rewardPolling)return;
     rewardPolling=true;downloadBtn.disabled=true;downloadBtn.textContent='Preparando anuncio…';
+    let autoDownloadAfterReward=false;
     try{
       if(!window.RobinAds||typeof window.RobinAds.showInterstitial!=='function'){
         throw new Error('El sistema de anuncios todavía está cargando. Espera unos segundos e inténtalo otra vez.');
@@ -90,12 +91,13 @@ downloadBtn.addEventListener('click',async()=>{
       const verification=await verified.json().catch(()=>({}));
       if(!verified.ok||verification.verified!==true)throw new Error(verification.error||'Robins Ads no confirmó la recompensa. La calidad sigue bloqueada.');
       rewardId=result.rewardId;
-      hdUnlocked=true;renderQualityOptions();status('¡Calidad desbloqueada! Ahora puedes descargar.');
+      hdUnlocked=true;autoDownloadAfterReward=true;renderQualityOptions();status('¡Anuncio confirmado! Preparando tu descarga…');
     }catch(error){
       rewardId=null;status(error.message||'No se pudo desbloquear la calidad.',true);
     }finally{
       rewardPolling=false;downloadBtn.disabled=false;updateQualityControls();
     }
+    if(autoDownloadAfterReward)downloadBtn.click();
     return;
   }
   downloadBtn.disabled=true;downloadBtn.textContent='Preparando…';status('Preparando tu archivo. No cierres esta pestaña.');
