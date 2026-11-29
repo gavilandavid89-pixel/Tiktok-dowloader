@@ -22,8 +22,8 @@ function bitrateLabel(format){
 function renderQualityOptions(){
   qualityEl.replaceChildren();
   const choices=currentInfo?.qualityOptions||{};
-  const options=[{tier:'free',format:choices.free,label:'Gratis',detail:'Sin anuncio'}];
-  if(choices.premium)options.push({tier:'premium',format:choices.premium,label:'HD',detail:'Ver anuncio'});
+  const options=[{tier:'free',format:choices.free,label:'Gratis',detail:'Menor bitrate · Sin anuncio'}];
+  if(choices.premium)options.push({tier:'premium',format:choices.premium,label:choices.premium.resolution>=720?'HD':'Máxima',detail:'Mejor fuente · Ver anuncio'});
   options.forEach(({tier,format,label,detail})=>{
     const option=document.createElement('button');
     option.type='button';option.className='quality-option';
@@ -32,7 +32,7 @@ function renderQualityOptions(){
     const title=document.createElement('strong');
     title.textContent=label+' · '+format.quality;
     const meta=document.createElement('small');
-    const bitrate=bitrateLabel(format);
+    const bitrate=tier==='premium'?bitrateLabel(format):'';
     meta.textContent=bitrate?(bitrate+' · '+detail):detail;
     option.append(title,meta);
     if(tier==='premium'&&!hdUnlocked){
@@ -43,7 +43,7 @@ function renderQualityOptions(){
   });
   if(!choices.premium){
     const note=document.createElement('p');note.className='quality-note';
-    note.textContent='Este video no ofrece una fuente superior distinta. La descarga gratuita usa la mejor fuente disponible.';
+    note.textContent='La versión gratuita conserva el video completo, con menor bitrate. No hay una fuente HD superior disponible para este video.';
     qualityEl.append(note);
   }
 }
