@@ -1,4 +1,4 @@
-name: Official save guide end-to-end test
+name: TikTok downloader end-to-end test
 
 on:
   pull_request:
@@ -21,8 +21,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build application container
-        run: docker build -t video-guide-e2e .
+      - name: Build downloader container
+        run: docker build -t tiktok-downloader-e2e .
 
       - name: Start application container and verify pages
         run: |
@@ -44,14 +44,13 @@ jobs:
           done
           test "$ready" = true
 
-          curl --silent --show-error --fail http://127.0.0.1:3000/ | grep --quiet "Guarda videos de"
+          curl --silent --show-error --fail http://127.0.0.1:3000/ | grep --quiet "Descargar videos de"
           curl --silent --show-error --fail http://127.0.0.1:3000/privacidad.html | grep --quiet "Política de privacidad"
           curl --silent --show-error --fail http://127.0.0.1:3000/terminos.html | grep --quiet "Términos de uso"
-          curl --silent --show-error --fail http://127.0.0.1:3000/guardar-tus-videos.html | grep --quiet "Cómo guardar tus propios videos"
-          curl --silent --show-error --fail http://127.0.0.1:3000/controlar-descargas.html | grep --quiet "Cómo controlar quién puede descargar"
-          curl --silent --show-error --fail http://127.0.0.1:3000/derechos-de-autor.html | grep --quiet "Guardar un video no significa tener derechos"
-          curl --silent --show-error --fail http://127.0.0.1:3000/ads.txt | grep --quiet "pub-2555015184955261"
 
-          status="$(curl --silent --output /dev/null --write-out "%{http_code}" -X POST http://127.0.0.1:3000/api/download)"
-          test "$status" = "410"
-          echo "Guía, páginas legales, ads.txt y desactivación de extracción verificados."
+          info_status="$(curl --silent --output /dev/null --write-out "%{http_code}" -H 'Content-Type: application/json' -d '{"url":"https://example.com/not-tiktok"}' http://127.0.0.1:3000/api/info)"
+          download_status="$(curl --silent --output /dev/null --write-out "%{http_code}" -H 'Content-Type: application/json' -d '{"url":"https://example.com/not-tiktok","formatId":"best"}' http://127.0.0.1:3000/api/download)"
+          test "$info_status" = "400"
+          test "$download_status" = "400"
+          curl --silent --show-error --fail http://127.0.0.1:3000/app.js | grep --quiet "api/download"
+          echo "Descargador, páginas legales y validación de API verificados."
