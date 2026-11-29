@@ -204,6 +204,9 @@ app.post('/api/rewards/verify', rewardLimiter, async (req, res) => {
     if (!/^[A-Za-z0-9._:-]{1,200}$/.test(rewardId) || token.length < 16 || token.length > 4096) {
       return res.status(400).json({ error: 'La confirmación del anuncio no es válida.' });
     }
+    if (rewardSessions.has(rewardId)) {
+      return res.status(409).json({ error: 'Esta recompensa ya fue utilizada.' });
+    }
     const response = await fetch(REWARD_VERIFY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -258,7 +261,7 @@ const selected = info.formats.find(f => f.formatId === requested);
       if (!session || session.expiresAt < Date.now() || session.videoHash !== videoFingerprint(url)) {
         return res.status(403).json({ error: 'Desbloquea HD viendo un anuncio para este video.' });
       }
-      if (session.verifiedAt > Date.now() || !session.verifiedAt) {
+      if (session.expiresAt <= Date.now() || !session.verifiedAt) {
         return res.status(403).json({ error: 'La recompensa no es válida. Vuelve a ver el anuncio.' });
       }
     }
