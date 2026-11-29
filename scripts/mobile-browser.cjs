@@ -63,7 +63,7 @@ async function waitForServer() {
     await page.locator('#guia').waitFor();
     await page.screenshot({ path: path.join(artifactsDir, 'mobile-pixel-7.png'), fullPage: true });
 
-    for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html']) {
+    for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html', '/guardar-tus-videos.html', '/controlar-descargas.html', '/derechos-de-autor.html']) {
       const response = await page.request.get(baseUrl + route);
       assert.equal(response.status(), 200, route);
     }
