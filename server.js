@@ -170,8 +170,10 @@ function selectQualityTiers(formats) {
   const freeSource = ranked.find(f => f.formatId !== premium.formatId && f.resolution < premium.resolution) ||
     ranked.find(f => f.formatId !== premium.formatId &&
       (f.bitrate > 0 && premium.bitrate > 0 ? f.bitrate < premium.bitrate : compareFormatQuality(f, premium) > 0));
+  const freeNeedsTranscode = !freeSource ||
+    (premium.bitrate > 0 && freeSource.bitrate > 0 && freeSource.bitrate >= premium.bitrate);
   return {
-    free: { ... (freeSource || premium), transcode: !freeSource },
+    free: { ...(freeSource || premium), transcode: freeNeedsTranscode },
     premium: { ...premium, transcode: false }
   };
 }
