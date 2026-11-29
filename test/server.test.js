@@ -100,6 +100,22 @@ test('portrait video dimensions are labeled by their short edge', () => {
   assert.equal(info.formats[0].quality, '1080p');
 });
 
+test('quality tiers use only real sources and prefer a distinct free source', () => {
+  const choose = app.locals.selectQualityTiers;
+  const formats = [
+    { formatId: '1080-high', resolution: 1080, bitrate: 4200 },
+    { formatId: '720-low', resolution: 720, bitrate: 1800 },
+    { formatId: '720-high', resolution: 720, bitrate: 2600 }
+  ];
+  const tiers = choose(formats);
+  assert.equal(tiers.premium.formatId, '1080-high');
+  assert.equal(tiers.free.formatId, '720-high');
+
+  const oneSource = choose([{ formatId: '720-only', resolution: 720, bitrate: 2000 }]);
+  assert.equal(oneSource.free.formatId, '720-only');
+  assert.equal(oneSource.premium, null);
+});
+
 test('download endpoint rate-limits repeated requests', async () => {
   let lastResponse;
   for (let i = 0; i < 9; i++) {
