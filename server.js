@@ -160,15 +160,26 @@ function compareFormatQuality(a, b) {
   return b.resolution - a.resolution || b.bitrate - a.bitrate ||
     (Number(b.filesize) || 0) - (Number(a.filesize) || 0);
 }
+function sameAspectRatio(a, b) {
+  const aw = Number(a?.width) || 0;
+  const ah = Number(a?.height) || 0;
+  const bw = Number(b?.width) || 0;
+  const bh = Number(b?.height) || 0;
+  if (!aw || !ah || !bw || !bh) return false;
+  const arA = aw / ah;
+  const arB = bw / bh;
+  return Math.abs(arA - arB) / Math.max(arA, arB) <= 0.01;
+}
 function selectQualityTiers(formats) {
   const ranked = [...(formats || [])].sort(compareFormatQuality);
   if (!ranked.length) return { free: null, premium: null };
   const premium = ranked[0];
-  // Prefer a genuinely lower-resolution source first, then a lower-bitrate
-  // source at the same resolution. If TikTok exposes only one source, Free
-  // is a lower-bitrate transcode of that real source; Premium keeps it intact.
-  const freeSource = ranked.find(f => f.formatId !== premium.formatId && f.resolution < premium.resolution) ||
-    ranked.find(f => f.formatId !== premium.formatId &&
+  // Free may use a lower-resolution or lower-bitrate source only when its
+  // aspect ratio matches HD. Otherwise it is transcoded from the HD source,
+  // preserving the original frame proportions instead of stretching/cropping.
+  const compatible = ranked.filter(f => f.formatId !== premium.formatId && sameAspectRatio(f, premium));
+  const freeSource = compatible.find(f => f.resolution < premium.resolution) ||
+    compatible.find(f =>
       (f.bitrate > 0 && premium.bitrate > 0 ? f.bitrate < premium.bitrate : compareFormatQuality(f, premium) > 0));
   const freeNeedsTranscode = !freeSource ||
     (premium.bitrate > 0 && freeSource.bitrate > 0 && freeSource.bitrate >= premium.bitrate);
