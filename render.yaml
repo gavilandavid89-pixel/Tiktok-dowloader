@@ -1,13 +1,11 @@
 services:
   - type: web
-    name: tiktok-downloader
+    name: guia-de-videos
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
-    autoDeploy: false
+    autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
-      - key: MAX_ACTIVE_DOWNLOADS
-        value: "2"
