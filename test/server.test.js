@@ -72,13 +72,13 @@ test('info endpoint rejects deceptive hosts, credentials, IP literals and non-HT
 test('unknown API routes return JSON 404', async () => {
   const response = await fetch(baseUrl + '/api/not-found');
   assert.equal(response.status, 404);
-  assert.match(response.headers.get('content-type'), /application\\/json/);
+  assert.match(response.headers.get('content-type'), /application\/json/);
 });
 
 test('the branded banner is served as a static asset', async () => {
   const response = await fetch(baseUrl + '/banner.svg');
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /image\\/svg\\+xml/);
+  assert.match(response.headers.get('content-type'), /image\/svg\\+xml/);
   assert.match(await response.text(), /TikTok Downloader/);
 });
 
