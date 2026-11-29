@@ -1,4 +1,4 @@
-name: One-time public TikTok download test
+name: One-time public TikTok API end-to-end test
 
 on:
   push:
@@ -10,41 +10,70 @@ permissions:
   contents: read
 
 jobs:
-  test-public-video:
+  test-public-video-through-app:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Install media tools
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build application container
+        run: docker build -t tiktok-downloader-e2e .
+
+      - name: Start application container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python -m pip install --upgrade yt-dlp
-      - name: Extract metadata and download the supplied public video
+          docker run -d --name tiktok-downloader-e2e -p 3000:3000 tiktok-downloader-e2e
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              echo "La API está lista."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs tiktok-downloader-e2e
+          exit 1
+
+      - name: Analyze the supplied public video through /api/info
         env:
           TIKTOK_URL: "https://vt.tiktok.com/ZSsUpX79D/"
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tiktok-test"
-          yt-dlp --version
-          yt-dlp --no-warnings --no-playlist --dump-single-json --skip-download "$TIKTOK_URL" > "$RUNNER_TEMP/tiktok-test/info.json"
-          python - <<'PY'
-          import json, os
-          p = os.path.join(os.environ["RUNNER_TEMP"], "tiktok-test", "info.json")
-          data = json.load(open(p))
-          if data.get("_type") == "playlist" or data.get("entries"):
-              raise SystemExit("El enlace no corresponde a un video individual.")
-          print("Título:", data.get("title", "(sin título)"))
-          print("Duración:", data.get("duration", "desconocida"))
-          print("Formatos detectados:", len(data.get("formats") or []))
-          if not data.get("formats"):
-              raise SystemExit("No se detectaron formatos descargables.")
-          PY
-          yt-dlp --no-warnings --no-playlist --format "best[ext=mp4]/best" --merge-output-format mp4 --output "$RUNNER_TEMP/tiktok-test/video.%(ext)s" "$TIKTOK_URL"
-          VIDEO_FILE="$(find "$RUNNER_TEMP/tiktok-test" -maxdepth 1 -type f \( -name '*.mp4' -o -name '*.mkv' -o -name '*.webm' \) -print -quit)"
-          test -n "$VIDEO_FILE"
-          test -s "$VIDEO_FILE"
-          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$VIDEO_FILE" > "$RUNNER_TEMP/tiktok-test/streams.txt"
-          grep -q '^video$' "$RUNNER_TEMP/tiktok-test/streams.txt"
-          grep -q '^audio$' "$RUNNER_TEMP/tiktok-test/streams.txt"
-          echo "Descarga real verificada: archivo no vacío con pistas de video y audio."
-          stat -c 'Tamaño descargado: %s bytes' "$VIDEO_FILE"
+          curl --silent --show-error --fail \
+            -H "Content-Type: application/json" \
+            -d "$(jq -nc --arg url "$TIKTOK_URL" '{url:$url}')" \
+            http://127.0.0.1:3000/api/info \
+            -o "$RUNNER_TEMP/tiktok-info.json"
+          jq -e '.platform == "tiktok" and (.formats | length > 0)' "$RUNNER_TEMP/tiktok-info.json" >/dev/null
+          echo "Video detectado por la API:"
+          jq '{title, uploader, duration, formats: [.formats[] | {quality, formatId, hasAudio}]}' "$RUNNER_TEMP/tiktok-info.json"
+
+      - name: Download through /api/download and verify the MP4
+        run: |
+          set -euo pipefail
+          FORMAT_ID="$(jq -r '.formats[0].formatId' "$RUNNER_TEMP/tiktok-info.json")"
+          test -n "$FORMAT_ID"
+          curl --silent --show-error --fail \
+            -D "$RUNNER_TEMP/tiktok-headers.txt" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -nc --arg url 'https://vt.tiktok.com/ZSsUpX79D/' --arg formatId "$FORMAT_ID" '{url:$url,formatId:$formatId}')" \
+            http://127.0.0.1:3000/api/download \
+            -o "$RUNNER_TEMP/tiktok-video.mp4"
+          test -s "$RUNNER_TEMP/tiktok-video.mp4"
+          grep -Eiq '^content-type: video/mp4' "$RUNNER_TEMP/tiktok-headers.txt"
+          grep -Eiq '^content-disposition: attachment;' "$RUNNER_TEMP/tiktok-headers.txt"
+          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 \
+            "$RUNNER_TEMP/tiktok-video.mp4" > "$RUNNER_TEMP/tiktok-streams.txt"
+          grep -q '^video$' "$RUNNER_TEMP/tiktok-streams.txt"
+          grep -q '^audio$' "$RUNNER_TEMP/tiktok-streams.txt"
+          echo "Descarga completa verificada desde nuestra propia API."
+          stat -c 'Archivo recibido: %s bytes' "$RUNNER_TEMP/tiktok-video.mp4"
+          echo "Cabeceras de respuesta:"
+          grep -Ei '^(content-type|content-disposition|content-length):' "$RUNNER_TEMP/tiktok-headers.txt"
+
+      - name: Show application logs if the test fails
+        if: failure()
+        run: docker logs tiktok-downloader-e2e || true
+
+      - name: Stop test container
+        if: always()
+        run: docker rm -f tiktok-downloader-e2e || true
