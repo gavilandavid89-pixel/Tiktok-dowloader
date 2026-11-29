@@ -10,6 +10,7 @@ let selectedFormatId=null;
 let rewardId=null;
 let hdUnlocked=false;
 let rewardPolling=false;
+window.currentPreparedDownloadId=null;
 function status(message,error=false){statusEl.textContent=message;statusEl.classList.toggle('error',error)}
 function selectedFormat(){return currentInfo?.formats.find(format=>format.formatId===selectedFormatId)||null}
 function renderQualityOptions(){
@@ -46,7 +47,7 @@ function updateQualityControls(){
   });
 }
 form.addEventListener('submit',async event=>{
-  event.preventDefault();currentInfo=null;selectedFormatId=null;rewardId=null;hdUnlocked=false;resultEl.hidden=true;
+  event.preventDefault();currentInfo=null;selectedFormatId=null;rewardId=null;hdUnlocked=false;window.currentPreparedDownloadId=null;resultEl.hidden=true;
   analyzeBtn.disabled=true;analyzeBtn.textContent='Analizando…';status('Estamos comprobando el enlace público de TikTok…');
   try{
     const response=await fetch('/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim()})});
@@ -81,6 +82,18 @@ downloadBtn.addEventListener('click',async()=>{
       }
       status('Abriendo anuncio dentro de la página…');
       downloadBtn.textContent='Mostrando anuncio…';
+      let rewardFlowCancelled=false;
+      const preparationPromise=fetch('/api/prepare',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({url:urlInput.value.trim(),formatId:selected.formatId})
+      }).then(async response=>{
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'No se pudo adelantar la preparación.');
+        if(rewardFlowCancelled&&data.preparationId){
+          fetch('/api/prepare/'+encodeURIComponent(data.preparationId),{method:'DELETE'}).catch(()=>{});
+        }
+        return data;
+      }).catch(error=>({preparationError:error.message||'No se pudo adelantar la preparación.'}));
       const result=await window.RobinAds.showInterstitial();
       if(!result||result.rewardGranted!==true||!result.rewardId||!result.token){
         throw new Error(result?.error||'El anuncio no se completó. La calidad sigue bloqueada.');
@@ -90,9 +103,16 @@ downloadBtn.addEventListener('click',async()=>{
       })});
       const verification=await verified.json().catch(()=>({}));
       if(!verified.ok||verification.verified!==true)throw new Error(verification.error||'Robins Ads no confirmó la recompensa. La calidad sigue bloqueada.');
+      const prepared=await preparationPromise;
       rewardId=result.rewardId;
-      hdUnlocked=true;autoDownloadAfterReward=true;renderQualityOptions();status('¡Anuncio confirmado! Preparando tu descarga…');
+      hdUnlocked=true;autoDownloadAfterReward=true;renderQualityOptions();
+      status(prepared.preparationId?'¡Anuncio confirmado! El video ya está preparado.':'¡Anuncio confirmado! Terminando la preparación…');
+      window.currentPreparedDownloadId=prepared.preparationId||null;
     }catch(error){
+      rewardFlowCancelled=true;
+      preparationPromise?.then(prepared=>{
+        if(prepared?.preparationId)fetch('/api/prepare/'+encodeURIComponent(prepared.preparationId),{method:'DELETE'}).catch(()=>{});
+      });
       rewardId=null;status(error.message||'No se pudo desbloquear la calidad.',true);
     }finally{
       rewardPolling=false;downloadBtn.disabled=false;updateQualityControls();
@@ -102,7 +122,7 @@ downloadBtn.addEventListener('click',async()=>{
   }
   downloadBtn.disabled=true;downloadBtn.textContent='Preparando…';status('Preparando tu archivo. No cierres esta pestaña.');
   try{
-    const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim(),formatId:selectedFormatId,rewardId:selected.resolution>=720?rewardId:null})});
+    const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:urlInput.value.trim(),formatId:selectedFormatId,rewardId:selected.resolution>=720?rewardId:null,preparationId:selected.resolution>=720?(window.currentPreparedDownloadId||null):null})});
     if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'No se pudo descargar el video.')}
     const blob=await response.blob();const disposition=response.headers.get('content-disposition')||'';const match=disposition.match(/filename="?([^";]+)"?/i);const name=match?match[1]:'tiktok-video.mp4';
     const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=name;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);status('¡Listo! La descarga comenzó en tu dispositivo.');
