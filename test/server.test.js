@@ -100,7 +100,7 @@ test('portrait video dimensions are labeled by their short edge', () => {
   assert.equal(info.formats[0].quality, '1080p');
 });
 
-test('quality tiers use only real sources and prefer a distinct free source', () => {
+test('Free stays lower quality than Premium using real sources or a real transcode', () => {
   const choose = app.locals.selectQualityTiers;
   const formats = [
     { formatId: '1080-high', resolution: 1080, bitrate: 4200 },
@@ -109,11 +109,22 @@ test('quality tiers use only real sources and prefer a distinct free source', ()
   ];
   const tiers = choose(formats);
   assert.equal(tiers.premium.formatId, '1080-high');
+  assert.equal(tiers.premium.transcode, false);
   assert.equal(tiers.free.formatId, '720-high');
+  assert.equal(tiers.free.transcode, false);
+
+  const sameResolution = choose([
+    { formatId: '720-high', resolution: 720, bitrate: 3000 },
+    { formatId: '720-low', resolution: 720, bitrate: 1500 }
+  ]);
+  assert.equal(sameResolution.free.formatId, '720-low');
+  assert.equal(sameResolution.free.transcode, false);
 
   const oneSource = choose([{ formatId: '720-only', resolution: 720, bitrate: 2000 }]);
   assert.equal(oneSource.free.formatId, '720-only');
-  assert.equal(oneSource.premium, null);
+  assert.equal(oneSource.free.transcode, true);
+  assert.equal(oneSource.premium.formatId, '720-only');
+  assert.equal(oneSource.premium.transcode, false);
 });
 
 test('download endpoint rate-limits repeated requests', async () => {
