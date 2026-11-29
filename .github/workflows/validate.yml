@@ -1,4 +1,4 @@
-name: Validate Video Guide
+name: Validate TikTok Downloader
 on:
   push:
     branches: [main]
