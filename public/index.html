@@ -41,17 +41,9 @@
       </div>
 
       <form id="download-form" class="download-card">
-        <div class="form-heading">
-          <span class="form-icon" aria-hidden="true">↧</span>
-          <div>
-            <h2>Descarga tu video</h2>
-            <p>Pega el enlace del video público de TikTok</p>
-          </div>
-        </div>
-        <label for="video-url">Enlace del video</label>
         <div class="input-row">
-          <input id="video-url" name="url" type="url" placeholder="https://www.tiktok.com/@usuario/video/..." autocomplete="url" required>
-          <button id="analyze-btn" type="submit">Analizar video <span aria-hidden="true">→</span></button>
+          <input id="video-url" name="url" type="url" placeholder="Pegar enlace" aria-label="Pegar enlace de TikTok" autocomplete="url" required>
+          <button id="analyze-btn" type="submit">Analizar <span aria-hidden="true">→</span></button>
         </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
 
