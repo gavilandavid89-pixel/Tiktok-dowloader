@@ -1,0 +1,61 @@
+name: Fetch TikTok reference video
+
+on:
+  push:
+    branches:
+      - feature/tiktok-downloader-descriptive-brand
+    paths:
+      - .github/workflows/fetch-tiktok-reference.yml
+  workflow_dispatch:
+    inputs:
+      tiktok_url:
+        description: TikTok video URL to download as an inspection artifact
+        required: true
+        default: https://vt.tiktok.com/ZSsM3qfBS/
+
+permissions:
+  contents: read
+
+jobs:
+  download-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install yt-dlp and FFmpeg
+        run: |
+          python -m pip install --upgrade yt-dlp
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+
+      - name: Download TikTok video
+        env:
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/tiktok-reference
+          yt-dlp \
+            --no-warnings \
+            --no-playlist \
+            --retries 3 \
+            --fragment-retries 3 \
+            --socket-timeout 30 \
+            --merge-output-format mp4 \
+            --remux-video mp4 \
+            --format 'bv*+ba/b' \
+            --output 'artifacts/tiktok-reference/reference.%(ext)s' \
+            --print after_move:filepath \
+            "$TIKTOK_URL" | tee artifacts/tiktok-reference/downloaded-path.txt
+          test -s "$(cat artifacts/tiktok-reference/downloaded-path.txt)"
+
+      - name: Upload source video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-reference-video
+          path: artifacts/tiktok-reference/
+          if-no-files-found: error
+          retention-days: 2
