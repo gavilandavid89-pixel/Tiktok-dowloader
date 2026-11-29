@@ -1,4 +1,4 @@
-name: Public TikTok links end-to-end test
+name: Official save guide end-to-end test
 
 on:
   pull_request:
@@ -6,94 +6,49 @@ on:
     paths:
       - "server.js"
       - "Dockerfile"
-      - ".github/workflows/tiktok-live-test.yml"
+      - "public/**"
+      - ".github/workflows/official-guide-test.yml"
   workflow_dispatch:
-    inputs:
-      tiktok_url:
-        description: "Enlace público de TikTok para probar (en PR se prueban los cuatro enlaces de muestra)"
-        required: false
-        default: "https://vt.tiktok.com/ZSsUpX79D/"
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  test-public-videos-through-app:
+  test-guide-service:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Build application container
-        run: docker build -t tiktok-downloader-e2e .
+        run: docker build -t video-guide-e2e .
 
-      - name: Start application container
-        run: |
-          docker run -d --name tiktok-downloader-e2e -p 3000:3000 tiktok-downloader-e2e
-          for attempt in $(seq 1 40); do
-            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
-              echo "La API está lista."
-              exit 0
-            fi
-            sleep 3
-          done
-          docker logs tiktok-downloader-e2e
-          exit 1
-
-      - name: Analyze and download each supplied public TikTok video
-        env:
-          URLS_JSON: ${{ github.event_name == 'pull_request' && '[ "https://vt.tiktok.com/ZSsM3qfBS/", "https://vt.tiktok.com/ZSsMnyhSo/", "https://vt.tiktok.com/ZSsMnAgPG/", "https://vt.tiktok.com/ZSshTmEFL/" ]' || format('[ "{0}" ]', github.event.inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/') }}
+      - name: Start application container and verify pages
         run: |
           set -euo pipefail
-          count=0
-          while IFS= read -r TIKTOK_URL; do
-            count=$((count + 1))
-            echo "::group::Video $count: $TIKTOK_URL"
-            INFO="$RUNNER_TEMP/tiktok-info-$count.json"
-            VIDEO="$RUNNER_TEMP/tiktok-video-$count.mp4"
-            HEADERS="$RUNNER_TEMP/tiktok-headers-$count.txt"
-            STREAMS="$RUNNER_TEMP/tiktok-streams-$count.txt"
+          docker run -d --name video-guide-e2e -p 3000:3000 video-guide-e2e
+          cleanup() {
+            docker logs video-guide-e2e || true
+            docker rm --force video-guide-e2e || true
+          }
+          trap cleanup EXIT
 
-            curl --silent --show-error --fail \
-              -H "Content-Type: application/json" \
-              -d "$(jq -nc --arg url "$TIKTOK_URL" '{url:$url}')" \
-              http://127.0.0.1:3000/api/info -o "$INFO"
+          ready=false
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = true
 
-            jq -e '.platform == "tiktok" and (.formats | length > 0)' "$INFO" >/dev/null
-            echo "Información detectada:"
-            jq '{title, uploader, duration, formats: [.formats[] | {quality, resolution, formatId, hasAudio}]}' "$INFO"
+          curl --silent --show-error --fail http://127.0.0.1:3000/ | grep --quiet "Guarda videos de"
+          curl --silent --show-error --fail http://127.0.0.1:3000/privacidad.html | grep --quiet "Política de privacidad"
+          curl --silent --show-error --fail http://127.0.0.1:3000/terminos.html | grep --quiet "Términos de uso"
+          curl --silent --show-error --fail http://127.0.0.1:3000/ads.txt | grep --quiet "pub-2555015184955261"
 
-            FORMAT_ID="$(jq -r '.formats[0].formatId' "$INFO")"
-            test -n "$FORMAT_ID"
-            curl --silent --show-error --fail \
-              -D "$HEADERS" \
-              -H "Content-Type: application/json" \
-              -d "$(jq -nc --arg url "$TIKTOK_URL" --arg formatId "$FORMAT_ID" '{url:$url,formatId:$formatId}')" \
-              http://127.0.0.1:3000/api/download -o "$VIDEO"
-
-            test -s "$VIDEO"
-            grep -Eiq '^content-type: video/mp4' "$HEADERS"
-            grep -Eiq '^content-disposition: attachment;' "$HEADERS"
-            docker cp "$VIDEO" tiktok-downloader-e2e:/tmp/tiktok-video-$count.mp4
-            docker exec tiktok-downloader-e2e ffprobe -v error -show_entries stream=codec_type -of csv=p=0 \
-              /tmp/tiktok-video-$count.mp4 > "$STREAMS"
-            grep -q '^video$' "$STREAMS"
-            grep -q '^audio$' "$STREAMS"
-            stat -c 'Archivo recibido: %s bytes' "$VIDEO"
-            echo "Pistas multimedia:"
-            cat "$STREAMS"
-            echo "Video $count aprobado."
-            echo "::endgroup::"
-          done < <(jq -r '.[]' <<< "$URLS_JSON")
-          test "$count" -gt 0
-          echo "Total de videos verificados: $count"
-
-      - name: Show application logs if the test fails
-        if: failure()
-        run: docker logs tiktok-downloader-e2e || true
-
-      - name: Stop test container
-        if: always()
-        run: docker rm -f tiktok-downloader-e2e || true
+          status="$(curl --silent --output /dev/null --write-out "%{http_code}" -X POST http://127.0.0.1:3000/api/download)"
+          test "$status" = "410"
+          echo "Guía, páginas legales, ads.txt y desactivación de extracción verificados."
