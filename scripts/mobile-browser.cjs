@@ -76,7 +76,7 @@ async function waitForServer() {
       formWidth: document.querySelector('#download-form').getBoundingClientRect().width
     }));
     assert.ok(desktopLayout.documentWidth <= desktopLayout.width, `Desktop horizontal overflow: ${JSON.stringify(desktopLayout)}`);
-    assert.equal(desktopLayout.creatorColumns.trim().split(/\s+/).length, 3, `Desktop guide cards should use three columns: ${JSON.stringify(desktopLayout)}`);
+    assert.ok(desktopLayout.formWidth > 500, `Desktop download form should be comfortably wide: ${JSON.stringify(desktopLayout)}`);
     await desktop.screenshot({ path: path.join(artifactsDir, 'desktop-1440.png'), fullPage: true });
     await desktopContext.close();
 
