@@ -1,10 +1,19 @@
 name: One-time public TikTok API end-to-end test
 
 on:
-  push:
+  pull_request:
     branches: [main]
     paths:
+      - "server.js"
+      - "Dockerfile"
       - ".github/workflows/tiktok-live-test.yml"
+  workflow_dispatch:
+    inputs:
+      tiktok_url:
+        description: "Enlace público de un video de TikTok para probar"
+        required: false
+        default: "https://vt.tiktok.com/ZSsUpX79D/"
+        type: string
 
 permissions:
   contents: read
@@ -35,7 +44,7 @@ jobs:
 
       - name: Analyze the supplied public video through /api/info
         env:
-          TIKTOK_URL: "https://vt.tiktok.com/ZSsUpX79D/"
+          TIKTOK_URL: ${{ github.event.inputs.tiktok_url || 'https://vt.tiktok.com/ZSsUpX79D/' }}
         run: |
           set -euo pipefail
           curl --silent --show-error --fail \
