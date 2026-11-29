@@ -6,6 +6,7 @@ on:
       - feature/tiktok-downloader-descriptive-brand
     paths:
       - .github/workflows/compare-tiktok-free-hd.yml
+      - .github/workflow-trigger.txt
   workflow_dispatch:
     inputs:
       tiktok_url:
