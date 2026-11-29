@@ -247,3 +247,35 @@ footer p { margin: 4px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+/* Adsterra placements */
+.ad-placement {
+  width: 100%;
+  margin: 24px auto 0;
+  text-align: center;
+}
+.ad-label {
+  margin: 0 0 8px;
+  color: #858397;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.ad-native {
+  max-width: 760px;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #14141e;
+}
+.ad-mobile-banner {
+  max-width: 360px;
+  margin-top: 56px;
+}
+.ad-banner-frame {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
