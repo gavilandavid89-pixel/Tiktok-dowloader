@@ -47,16 +47,38 @@ test('info endpoint rejects malformed and empty URLs', async () => {
   }
 });
 
+test('info endpoint rejects deceptive hosts, credentials, IP literals and non-HTTPS URLs', async () => {
+  const hostileUrls = [
+    'https://tiktok.com.evil.example/video/123',
+    'https://not-tiktok.com/video/123',
+    'https://tiktok.com@evil.example/video/123',
+    'https://user:pass@www.tiktok.com/@demo/video/123',
+    'https://127.0.0.1/video/123',
+    'https://[::1]/video/123',
+    'http://www.tiktok.com/@demo/video/123',
+    'ftp://www.tiktok.com/@demo/video/123'
+  ];
+
+  for (const url of hostileUrls) {
+    const response = await fetch(baseUrl + '/api/info', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    assert.equal(response.status, 400, 'Expected rejection for ' + url);
+  }
+});
+
 test('unknown API routes return JSON 404', async () => {
   const response = await fetch(baseUrl + '/api/not-found');
   assert.equal(response.status, 404);
-  assert.match(response.headers.get('content-type'), /application\/json/);
+  assert.match(response.headers.get('content-type'), /application\\/json/);
 });
 
 test('the branded banner is served as a static asset', async () => {
   const response = await fetch(baseUrl + '/banner.svg');
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+  assert.match(response.headers.get('content-type'), /image\\/svg\\+xml/);
   assert.match(await response.text(), /TikTok Downloader/);
 });
 
@@ -91,4 +113,3 @@ test('download endpoint rate-limits repeated requests', async () => {
   assert.equal(lastResponse.status, 429);
   assert.match((await lastResponse.json()).error, /límite temporal/i);
 });
-
