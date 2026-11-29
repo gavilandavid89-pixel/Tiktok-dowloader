@@ -186,7 +186,7 @@ app.post('/api/info', infoLimiter, async (req, res) => {
   }
 });
 
-const REWARD_API_BASE = 'https://robinsads.com/api/v1';
+const REWARD_VERIFY_URL = 'https://robinsads.com/api/ads/reward/verify';
 const REWARD_WEBSITE_ID = '6b0bce84b3761ea51e75a590';
 const rewardSessions = new Map();
 const rewardLimiter = rateLimit({
@@ -196,65 +196,35 @@ const rewardLimiter = rateLimit({
 function videoFingerprint(url) {
   return crypto.createHash('sha256').update(url).digest('hex');
 }
-async function robinAdsRequest(endpoint, options = {}) {
-  const key = process.env.ROBINADS_API_KEY;
-  if (!key) throw new Error('El sistema de recompensas todavía no está configurado.');
-  const response = await fetch(REWARD_API_BASE + endpoint, {
-    ...options,
-    headers: {
-      Authorization: 'Bearer ' + key,
-      ...(options.headers || {})
-    }
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.error || 'Robins Ads no pudo procesar la recompensa.');
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-app.post('/api/rewards', rewardLimiter, async (req, res) => {
+app.post('/api/rewards/verify', rewardLimiter, async (req, res) => {
   try {
     const url = await validateTikTokUrl(req.body?.url);
-    const reward = await robinAdsRequest('/rewards', {
+    const rewardId = String(req.body?.rewardId || '');
+    const token = String(req.body?.token || '');
+    if (!/^[A-Za-z0-9._:-]{1,200}$/.test(rewardId) || token.length < 16 || token.length > 4096) {
+      return res.status(400).json({ error: 'La confirmación del anuncio no es válida.' });
+    }
+    const response = await fetch(REWARD_VERIFY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        website_id: REWARD_WEBSITE_ID,
-        metadata: { purpose: 'hd_unlock', video_hash: videoFingerprint(url) }
-      })
+      body: JSON.stringify({ impressionId: rewardId, token })
     });
-    if (!reward.id || !reward.popup_url) {
-      return res.status(502).json({ error: 'Robins Ads devolvió una recompensa incompleta.' });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.verified !== true) {
+      return res.status(403).json({ verified: false, error: 'Robins Ads no confirmó la visualización completa.' });
     }
-    rewardSessions.set(reward.id, {
+    rewardSessions.set(rewardId, {
       videoHash: videoFingerprint(url),
-      createdAt: Date.now(),
+      verifiedAt: Date.now(),
       expiresAt: Date.now() + 15 * 60 * 1000
     });
     for (const [id, session] of rewardSessions) {
       if (session.expiresAt < Date.now()) rewardSessions.delete(id);
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ id: reward.id, popupUrl: reward.popup_url, status: reward.status || 'pending' });
+    res.json({ verified: true });
   } catch (error) {
-    const status = error.status === 401 || error.status === 403 ? 502 : (error.status === 429 ? 503 : 400);
-    res.status(status).json({ error: error.message || 'No se pudo iniciar el anuncio recompensado.' });
-  }
-});
-app.get('/api/rewards/:id', async (req, res) => {
-  const session = rewardSessions.get(req.params.id);
-  if (!session || session.expiresAt < Date.now()) {
-    rewardSessions.delete(req.params.id);
-    return res.status(404).json({ error: 'La sesión de recompensa expiró. Vuelve a solicitar el anuncio.' });
-  }
-  try {
-    const reward = await robinAdsRequest('/rewards/' + encodeURIComponent(req.params.id));
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ status: reward.status });
-  } catch (error) {
-    res.status(error.status === 404 ? 404 : 502).json({ error: error.message || 'No se pudo comprobar el anuncio.' });
+    res.status(502).json({ verified: false, error: 'No pudimos verificar la recompensa con Robins Ads. Inténtalo nuevamente.' });
   }
 });
 
@@ -288,13 +258,8 @@ const selected = info.formats.find(f => f.formatId === requested);
       if (!session || session.expiresAt < Date.now() || session.videoHash !== videoFingerprint(url)) {
         return res.status(403).json({ error: 'Desbloquea HD viendo un anuncio para este video.' });
       }
-      try {
-        const reward = await robinAdsRequest('/rewards/' + encodeURIComponent(rewardId));
-        if (reward.status !== 'verified') {
-          return res.status(403).json({ error: 'El anuncio todavía no fue verificado. HD sigue bloqueada.' });
-        }
-      } catch {
-        return res.status(503).json({ error: 'No pudimos verificar tu recompensa. Inténtalo nuevamente.' });
+      if (session.verifiedAt > Date.now() || !session.verifiedAt) {
+        return res.status(403).json({ error: 'La recompensa no es válida. Vuelve a ver el anuncio.' });
       }
     }
     tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
