@@ -8,7 +8,7 @@ on:
       - "server.js"
       - "package.json"
       - "package-lock.json"
-      - "test/mobile-browser.cjs"
+      - "scripts/mobile-browser.cjs"
       - ".github/workflows/mobile-browser.yml"
   workflow_dispatch:
 
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   pixel-7-browser-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout repository
