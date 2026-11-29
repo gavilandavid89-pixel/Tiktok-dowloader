@@ -87,7 +87,7 @@ async function waitForServer() {
     assert.equal(dimensions.direction, 'column');
     assert.ok(dimensions.inputWidth >= 280, `Input too narrow: ${JSON.stringify(dimensions)}`);
     assert.ok(dimensions.buttonHeight >= 44, `Tap target too small: ${JSON.stringify(dimensions)}`);
-    assert.equal(dimensions.stepColumns.trim().split(/\\s+/).length, 1, `Mobile steps should stack: ${JSON.stringify(dimensions)}`);
+    assert.equal(dimensions.stepColumns.trim().split(/\s+/).length, 1, `Mobile steps should stack: ${JSON.stringify(dimensions)}`);
 
     await page.locator('#video-url').fill('https://www.tiktok.com/@demo/video/123456789');
     await page.getByRole('button', { name: /Analizar video/ }).tap();
@@ -117,7 +117,7 @@ async function waitForServer() {
     }));
     assert.ok(desktopLayout.documentWidth <= desktopLayout.width, `Desktop horizontal overflow: ${JSON.stringify(desktopLayout)}`);
     assert.ok(desktopLayout.cardWidth >= 650, `Desktop form too narrow: ${JSON.stringify(desktopLayout)}`);
-    assert.equal(desktopLayout.stepColumns.trim().split(/\\s+/).length, 3, `Desktop steps should use three columns: ${JSON.stringify(desktopLayout)}`);
+    assert.equal(desktopLayout.stepColumns.trim().split(/\s+/).length, 3, `Desktop steps should use three columns: ${JSON.stringify(desktopLayout)}`);
     await desktop.screenshot({ path: path.join(artifactsDir, 'desktop-1440.png'), fullPage: true });
     await desktopContext.close();
 
