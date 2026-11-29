@@ -28,13 +28,13 @@ jobs:
         run: npm install --ignore-scripts
       - name: Install Playwright
         run: npm install --no-save --no-package-lock playwright@1.56.1
-      - name: Test responsive layout and download flow
+      - name: Test responsive guide and legal navigation
         run: node scripts/mobile-browser.cjs
       - name: Upload visual review screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tiktok-downloader-visual-review
+          name: video-guide-visual-review
           path: artifacts/*.png
           if-no-files-found: ignore
           retention-days: 7
