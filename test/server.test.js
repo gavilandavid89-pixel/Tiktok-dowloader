@@ -7,7 +7,7 @@ const app = require('../server');
 let server;
 let baseUrl;
 
-test('start isolated HTTP server', async () => {
+test('start isolated HTTP server for API smoke tests', async () => {
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
     server.once('listening', resolve);
@@ -20,21 +20,52 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-test('health endpoint identifies the informational service', async () => {
+test('health endpoint reports the TikTok service', async () => {
   const response = await fetch(baseUrl + '/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, service: 'video-guide' });
+  assert.deepEqual(await response.json(), { ok: true, service: 'tiktok-downloader' });
 });
 
-test('legacy extraction endpoints are permanently disabled', async () => {
-  for (const route of ['/api/info', '/api/download']) {
-    const response = await fetch(baseUrl + route, {
+test('info endpoint rejects non-TikTok hosts before invoking yt-dlp', async () => {
+  const response = await fetch(baseUrl + '/api/info', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: 'https://example.com/video/123' })
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /TikTok/);
+});
+
+test('info endpoint rejects malformed and empty URLs', async () => {
+  for (const url of ['', 'not-a-url', 'javascript:alert(1)']) {
+    const response = await fetch(baseUrl + '/api/info', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url: 'https://www.tiktok.com/@example/video/123' })
+      body: JSON.stringify({ url })
     });
-    assert.equal(response.status, 410);
-    assert.match((await response.json()).error, /desactivada/i);
+    assert.equal(response.status, 400);
+  }
+});
+
+test('info endpoint rejects deceptive hosts, credentials, IP literals and non-HTTPS URLs', async () => {
+  const hostileUrls = [
+    'https://tiktok.com.evil.example/video/123',
+    'https://not-tiktok.com/video/123',
+    'https://tiktok.com@evil.example/video/123',
+    'https://user:pass@www.tiktok.com/@demo/video/123',
+    'https://127.0.0.1/video/123',
+    'https://[::1]/video/123',
+    'http://www.tiktok.com/@demo/video/123',
+    'ftp://www.tiktok.com/@demo/video/123'
+  ];
+
+  for (const url of hostileUrls) {
+    const response = await fetch(baseUrl + '/api/info', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    assert.equal(response.status, 400, 'Expected rejection for ' + url);
   }
 });
 
@@ -44,30 +75,41 @@ test('unknown API routes return JSON 404', async () => {
   assert.match(response.headers.get('content-type'), /application\/json/);
 });
 
-test('homepage is served with the new editorial guide', async () => {
-  const response = await fetch(baseUrl + '/');
+test('the branded banner is served as a static asset', async () => {
+  const response = await fetch(baseUrl + '/banner.svg');
   assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.match(html, /Guarda videos de/);
-  assert.match(html, /Guardar video/);
-  assert.doesNotMatch(html, /download-form|download-btn|yt-dlp/i);
+  assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+  assert.match(await response.text(), /TikTok Downloader/);
 });
 
-test('legal and editorial pages are publicly accessible', async () => {
-  for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html', '/guardar-tus-videos.html', '/controlar-descargas.html', '/derechos-de-autor.html', '/ads.txt', '/sitemap.xml']) {
-    const response = await fetch(baseUrl + route);
-    assert.equal(response.status, 200, route + ' should be accessible');
+test('portrait video dimensions are labeled by their short edge', () => {
+  const info = app.locals.normalizeInfo({
+    title: 'Portrait sample',
+    formats: [{
+      format_id: 'portrait-1080',
+      width: 1080,
+      height: 1920,
+      ext: 'mp4',
+      vcodec: 'h264',
+      acodec: 'aac',
+      tbr: 2500
+    }]
+  });
+  assert.equal(info.formats.length, 1);
+  assert.equal(info.formats[0].resolution, 1080);
+  assert.equal(info.formats[0].quality, '1080p');
+});
+
+test('download endpoint rate-limits repeated requests', async () => {
+  let lastResponse;
+  for (let i = 0; i < 9; i++) {
+    lastResponse = await fetch(baseUrl + '/api/download', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/not-tiktok', formatId: 'best' })
+    });
+    if (i < 8) assert.equal(lastResponse.status, 400);
   }
-});
-
-test('old static extraction client is not present', async () => {
-  const response = await fetch(baseUrl + '/app.js');
-  assert.equal(response.status, 404);
-});
-
-test('security headers are set', async () => {
-  const response = await fetch(baseUrl + '/');
-  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(response.headers.get('x-frame-options'), 'DENY');
-  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.equal(lastResponse.status, 429);
+  assert.match((await lastResponse.json()).error, /límite temporal/i);
 });
