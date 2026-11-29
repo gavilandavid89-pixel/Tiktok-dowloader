@@ -118,9 +118,8 @@ function cleanError(detail) {
 function displayResolution(format) {
   const width = Number(format.width) || 0;
   const height = Number(format.height) || 0;
-  // TikTok videos are usually portrait: 1080x1920 is conventionally 1080p, not 1920p.
-  if (width > 0 && height > 0) return Math.min(width, height);
-  return Math.max(width, height);
+  if (!width || !height) return 0;
+  return Math.min(width, height);
 }
 function formatLabel(format) {
   const resolution = displayResolution(format);
@@ -128,7 +127,7 @@ function formatLabel(format) {
 }
 function normalizeInfo(raw) {
   const formats = (Array.isArray(raw.formats) ? raw.formats : [])
-    .filter(f => Number(f.height) > 0 && f.vcodec && f.vcodec !== 'none')
+    .filter(f => Number(f.width) > 0 && Number(f.height) > 0 && f.vcodec && f.vcodec !== 'none')
     .map(f => ({
       formatId: String(f.format_id || ''),
       height: Number(f.height),
@@ -174,41 +173,11 @@ function selectQualityTiers(formats) {
   const ranked = [...(formats || [])].sort(compareFormatQuality);
   if (!ranked.length) return { free: null, premium: null };
 
-  // The reward tier starts at 1080p exactly. 873p, 960p, etc. remain Free.
-  const premium = ranked.find(format => Number(format.resolution) >= 1080) || null;
-  const bestFreeSource = ranked.find(format => Number(format.resolution) < 1080) || null;
-
-  // If a real sub-1080p source exists, Free uses the best one without
-  // needlessly degrading it. If the source only offers 1080p+, create a
-  // lower-resolution Free encode from the best source while preserving ratio.
-  if (!premium) {
-    return { free: { ...ranked[0], transcode: false }, premium: null };
-  }
-  if (bestFreeSource) {
-    return {
-      free: { ...bestFreeSource, transcode: false },
-      premium: { ...premium, transcode: false }
-    };
-  }
-
-  const scale = Math.min(0.74, 1280 / Math.max(premium.width || 0, premium.height || 0));
-  const even = value => Math.max(2, Math.floor((Number(value) * scale) / 2) * 2);
-  const width = premium.width ? even(premium.width) : 0;
-  const height = premium.height ? even(premium.height) : 0;
-  const resolution = width && height ? Math.min(width, height) : Math.floor(premium.resolution * 0.74);
-  return {
-    free: {
-      ...premium,
-      width,
-      height,
-      resolution,
-      quality: resolution ? resolution + 'p' : premium.quality,
-      transcode: true,
-      scale
-    },
-    premium: { ...premium, transcode: false }
-  };
+  const best = { ...ranked[0], transcode: false };
+  const premium = Number(best.resolution) >= 1080 ? { ...best } : null;
+  return { free: { ...best }, premium };
 }
+
 function runFfmpeg(args, timeoutMs = 8 * 60 * 1000) {
   return new Promise((resolve, reject) => {
     const binary = process.env.FFMPEG_BINARY || 'ffmpeg';
@@ -443,20 +412,6 @@ async function handleDownload(req, res, tier) {
     const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
     if (!file) throw new Error('La descarga no produjo un archivo de video válido.');
     let fullPath = path.join(tempDir, file);
-    if (tier === 'free' && tiers.free.transcode) {
-      const optimizedPath = path.join(tempDir, 'video-free.mp4');
-      const args = ['-y', '-i', fullPath, '-map', '0:v:0', '-map', '0:a?', '-vf',
-        "scale='trunc(iw*min(0.74,1280/max(iw,ih))/2)*2':'trunc(ih*min(0.74,1280/max(iw,ih))/2)*2'",
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '34'];
-      if (selected.bitrate > 0) {
-        const targetKbps = Math.max(100, Math.floor(selected.bitrate * 0.5));
-        args.push('-b:v', targetKbps + 'k', '-maxrate', targetKbps + 'k', '-bufsize', (targetKbps * 2) + 'k');
-      }
-      args.push('-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', optimizedPath);
-      await runFfmpeg(args);
-      await fs.promises.rm(fullPath, { force: true });
-      fullPath = optimizedPath;
-    }
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
     const outputResolution = tier === 'free' ? tiers.free.resolution : selected.resolution;
