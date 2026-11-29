@@ -59,3 +59,36 @@ test('the branded banner is served as a static asset', async () => {
   assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await response.text(), /TikTok Downloader/);
 });
+
+test('portrait video dimensions are labeled by their short edge', () => {
+  const info = app.locals.normalizeInfo({
+    title: 'Portrait sample',
+    formats: [{
+      format_id: 'portrait-1080',
+      width: 1080,
+      height: 1920,
+      ext: 'mp4',
+      vcodec: 'h264',
+      acodec: 'aac',
+      tbr: 2500
+    }]
+  });
+  assert.equal(info.formats.length, 1);
+  assert.equal(info.formats[0].resolution, 1080);
+  assert.equal(info.formats[0].quality, '1080p');
+});
+
+test('download endpoint rate-limits repeated requests', async () => {
+  let lastResponse;
+  for (let i = 0; i < 9; i++) {
+    lastResponse = await fetch(baseUrl + '/api/download', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/not-tiktok', formatId: 'best' })
+    });
+    if (i < 8) assert.equal(lastResponse.status, 400);
+  }
+  assert.equal(lastResponse.status, 429);
+  assert.match((await lastResponse.json()).error, /límite temporal/i);
+});
+
