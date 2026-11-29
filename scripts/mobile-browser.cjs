@@ -3,7 +3,6 @@
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs/promises');
-const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
@@ -39,72 +38,37 @@ async function waitForServer() {
     await waitForServer();
     browser = await chromium.launch({ headless: true });
 
-    const context = await browser.newContext({
-      ...devices['Pixel 7'],
-      acceptDownloads: true
-    });
+    const context = await browser.newContext({ ...devices['Pixel 7'] });
     const page = await context.newPage();
-    await page.route('**/api/info', async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          platform: 'tiktok',
-          title: 'Video de prueba móvil',
-          uploader: 'Cuenta de prueba',
-          formats: [{
-            formatId: 'mock-1080',
-            quality: '1080p',
-            resolution: 1080,
-            hasAudio: true
-          }]
-        })
-      });
-    });
-    await page.route('**/api/download', async route => {
-      await route.fulfill({
-        status: 200,
-        headers: {
-          'Content-Type': 'video/mp4',
-          'Content-Disposition': 'attachment; filename="tiktok-video-1080p.mp4"'
-        },
-        body: Buffer.from('mobile-browser-download-test')
-      });
-    });
-
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
-    assert.match(await page.title(), /Descargar videos de TikTok/i);
-    const dimensions = await page.evaluate(() => ({
+    assert.match(await page.title(), /Cómo guardar videos de TikTok/i);
+    assert.equal(await page.getByRole('heading', { name: /Guarda videos de TikTok/i }).count(), 1);
+    assert.equal(await page.getByRole('link', { name: /Consultar las instrucciones oficiales de TikTok/i }).count(), 1);
+
+    const mobileLayout = await page.evaluate(() => ({
       width: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
-      inputWidth: document.querySelector('#video-url').getBoundingClientRect().width,
-      buttonWidth: document.querySelector('#analyze-btn').getBoundingClientRect().width,
-      buttonHeight: document.querySelector('#analyze-btn').getBoundingClientRect().height,
-      direction: getComputedStyle(document.querySelector('.input-row')).flexDirection,
-      stepColumns: getComputedStyle(document.querySelector('.steps')).gridTemplateColumns
+      navLinks: [...document.querySelectorAll('.top-nav a')].length,
+      creatorColumns: getComputedStyle(document.querySelector('.creator-grid')).gridTemplateColumns,
+      guideSteps: document.querySelectorAll('.guide-steps li').length,
+      headingWidth: document.querySelector('h1').getBoundingClientRect().width
     }));
-    assert.ok(dimensions.documentWidth <= dimensions.width, `Horizontal overflow: ${JSON.stringify(dimensions)}`);
-    assert.equal(dimensions.direction, 'column');
-    assert.ok(dimensions.inputWidth >= 280, `Input too narrow: ${JSON.stringify(dimensions)}`);
-    assert.ok(dimensions.buttonHeight >= 44, `Tap target too small: ${JSON.stringify(dimensions)}`);
-    assert.equal(dimensions.stepColumns.trim().split(/\s+/).length, 1, `Mobile steps should stack: ${JSON.stringify(dimensions)}`);
+    assert.ok(mobileLayout.documentWidth <= mobileLayout.width, `Mobile horizontal overflow: ${JSON.stringify(mobileLayout)}`);
+    assert.equal(mobileLayout.navLinks, 3);
+    assert.equal(mobileLayout.creatorColumns.trim().split(/\s+/).length, 1, `Mobile cards should stack: ${JSON.stringify(mobileLayout)}`);
+    assert.equal(mobileLayout.guideSteps, 3);
+    assert.ok(mobileLayout.headingWidth > 250);
 
-    await page.locator('#video-url').fill('https://www.tiktok.com/@demo/video/123456789');
-    await page.getByRole('button', { name: /Analizar/ }).tap();
-    await page.getByText('Video encontrado. Elige una de las calidades disponibles.').waitFor();
-    assert.equal(await page.locator('#quality option').count(), 1);
-    assert.match(await page.locator('#quality').inputValue(), /mock-1080/);
-
-    const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /Descargar/ }).tap();
-    const download = await downloadPromise;
-    assert.equal(download.suggestedFilename(), 'tiktok-video-1080p.mp4');
-    const output = path.join(os.tmpdir(), download.suggestedFilename());
-    await download.saveAs(output);
-    const stats = await fs.stat(output);
-    assert.ok(stats.size > 0);
-    await fs.rm(output, { force: true });
+    await page.getByRole('link', { name: /Ver cómo se hace/i }).tap();
+    await page.locator('#guia').waitFor();
     await page.screenshot({ path: path.join(artifactsDir, 'mobile-pixel-7.png'), fullPage: true });
+
+    for (const route of ['/acerca.html', '/privacidad.html', '/terminos.html', '/contacto.html']) {
+      const response = await page.request.get(baseUrl + route);
+      assert.equal(response.status(), 200, route);
+    }
+    const oldApi = await page.request.post(baseUrl + '/api/download', { data: { url: 'https://www.tiktok.com/example' } });
+    assert.equal(oldApi.status(), 410);
 
     const desktopContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
     const desktop = await desktopContext.newPage();
@@ -112,21 +76,18 @@ async function waitForServer() {
     const desktopLayout = await desktop.evaluate(() => ({
       width: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
-      cardWidth: document.querySelector('.download-card').getBoundingClientRect().width,
-      stepColumns: getComputedStyle(document.querySelector('.steps')).gridTemplateColumns
+      creatorColumns: getComputedStyle(document.querySelector('.creator-grid')).gridTemplateColumns
     }));
     assert.ok(desktopLayout.documentWidth <= desktopLayout.width, `Desktop horizontal overflow: ${JSON.stringify(desktopLayout)}`);
-    assert.ok(desktopLayout.cardWidth >= 650, `Desktop form too narrow: ${JSON.stringify(desktopLayout)}`);
-    assert.equal(desktopLayout.stepColumns.trim().split(/\s+/).length, 3, `Desktop steps should use three columns: ${JSON.stringify(desktopLayout)}`);
+    assert.equal(desktopLayout.creatorColumns.trim().split(/\s+/).length, 3, `Desktop guide cards should use three columns: ${JSON.stringify(desktopLayout)}`);
     await desktop.screenshot({ path: path.join(artifactsDir, 'desktop-1440.png'), fullPage: true });
     await desktopContext.close();
 
-    console.log('PASS: Pixel 7 mobile layout has no horizontal overflow and the steps stack vertically.');
-    console.log('PASS: Input and buttons are usable touch targets.');
-    console.log('PASS: Analyze flow renders available quality.');
-    console.log('PASS: Download flow creates an MP4 download with the expected filename.');
-    console.log('PASS: Desktop layout has no overflow, a wide form and three step columns.');
-    console.log(`Mobile viewport: ${dimensions.width}px; document: ${dimensions.documentWidth}px.`);
+    console.log('PASS: Pixel 7 mobile guide has no horizontal overflow.');
+    console.log('PASS: Guide navigation and official TikTok reference are visible.');
+    console.log('PASS: Mobile editorial cards stack and desktop cards use three columns.');
+    console.log('PASS: Legal pages are accessible and old extraction API returns HTTP 410.');
+    console.log(`Mobile viewport: ${mobileLayout.width}px; document: ${mobileLayout.documentWidth}px.`);
     console.log(`Desktop viewport: ${desktopLayout.width}px; document: ${desktopLayout.documentWidth}px.`);
     console.log('Screenshots saved in artifacts/.');
     await context.close();
