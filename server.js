@@ -173,10 +173,24 @@ function sameAspectRatio(a, b) {
 function selectQualityTiers(formats) {
   const ranked = [...(formats || [])].sort(compareFormatQuality);
   if (!ranked.length) return { free: null, premium: null };
-  const premium = ranked[0];
-  // Free always derives from the same best source, then receives a dedicated
-  // lower-resolution/lower-bitrate encode. A 0.74 linear scale leaves about
-  // 55% of the pixels (at least 45% fewer), while preserving aspect ratio.
+
+  // The reward tier starts at 1080p exactly. 873p, 960p, etc. remain Free.
+  const premium = ranked.find(format => Number(format.resolution) >= 1080) || null;
+  const bestFreeSource = ranked.find(format => Number(format.resolution) < 1080) || null;
+
+  // If a real sub-1080p source exists, Free uses the best one without
+  // needlessly degrading it. If the source only offers 1080p+, create a
+  // lower-resolution Free encode from the best source while preserving ratio.
+  if (!premium) {
+    return { free: { ...ranked[0], transcode: false }, premium: null };
+  }
+  if (bestFreeSource) {
+    return {
+      free: { ...bestFreeSource, transcode: false },
+      premium: { ...premium, transcode: false }
+    };
+  }
+
   const scale = Math.min(0.74, 1280 / Math.max(premium.width || 0, premium.height || 0));
   const even = value => Math.max(2, Math.floor((Number(value) * scale) / 2) * 2);
   const width = premium.width ? even(premium.width) : 0;
@@ -257,6 +271,10 @@ function videoFingerprint(url) {
 app.post('/api/rewards/verify', rewardLimiter, async (req, res) => {
   try {
     const url = await validateTikTokUrl(req.body?.url);
+    const info = await getVideoInfo(url);
+    if (!selectQualityTiers(info.formats).premium) {
+      return res.status(400).json({ verified: false, error: 'Este video no tiene una fuente de 1080p o superior para desbloquear HD.' });
+    }
     const rewardId = String(req.body?.rewardId || '');
     const token = String(req.body?.token || '');
     if (!/^[A-Za-z0-9._:-]{1,200}$/.test(rewardId) || token.length < 16 || token.length > 4096) {
