@@ -59,6 +59,11 @@ jobs:
           fi
 
           if [ -n "$HD_ID" ] && [ "$HD_ID" != "null" ] && [ "$HD_RES" -ge 1080 ]; then
+            if [ "$FREE_ID" != "$HD_ID" ]; then
+              echo "Free and HD must resolve to the same best original source." >&2
+              echo "Free: $FREE_ID; HD: $HD_ID" >&2
+              exit 1
+            fi
             HAS_HD=true
           else
             HAS_HD=false
@@ -80,7 +85,7 @@ jobs:
             if [ "$HAS_HD" = true ]; then
               echo "- HD format ID: $HD_ID"
               echo "- HD reported resolution: $HD_RES"
-              echo "- HD comparison: enabled (real source is at least 1080p)."
+              echo "- HD gate: enabled (same best source; reward required only for this path)."
             else
               echo "- HD comparison: not applicable; no real source at or above 1080p was returned."
               echo "- Expected behavior: the site must not offer the rewarded HD option for this video."
@@ -174,7 +179,7 @@ jobs:
 
           lines = [
               "# TikTok Free vs HD — medición de archivos reales", "",
-              "Free se descargó desde el endpoint de producción /api/download/free.", "",
+              "El endpoint Free de producción descarga la fuente original seleccionada. Cuando existe una fuente de 1080p o superior, HD apunta al mismo formato; la diferencia es la validación de recompensa.", "",
               "## Resultado de selección", ""
           ]
 
@@ -195,8 +200,8 @@ jobs:
                   "file_size_reduction_percent": reduction(num(f.get("format", {}).get("size")), num(h.get("format", {}).get("size")))
               })
               lines += [
-                  "A source at or above 1080p was returned. HD original source was downloaded separately with yt-dlp and was not re-encoded.",
-                  "The rewarded HD endpoint was not bypassed; reward verification remains server-side.", "",
+                  "A source at or above 1080p was returned. Free and HD resolve to the same original format. HD is gated by reward verification in the app; this workflow retrieves the source separately only to validate source parity.",
+                  "The rewarded HD endpoint was not invoked or bypassed by this comparison; reward verification remains server-side.", "",
                   "## Métricas", "", "| Métrica | Resultado |", "|---|---:|"
               ]
               labels = {
