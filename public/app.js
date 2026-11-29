@@ -65,7 +65,9 @@ form.addEventListener('submit',async event=>{
 qualityEl.addEventListener('click',event=>{
   const option=event.target.closest('.quality-option');
   if(!option||!currentInfo)return;
-  selectedFormatId=option.dataset.formatId;
+  const nextFormatId=option.dataset.formatId;
+  if(nextFormatId!==selectedFormatId)window.currentPreparedDownloadId=null;
+  selectedFormatId=nextFormatId;
   updateQualityControls();
 });
 downloadBtn.addEventListener('click',async()=>{
