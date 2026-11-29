@@ -100,49 +100,34 @@ test('portrait video dimensions are labeled by their short edge', () => {
   assert.equal(info.formats[0].quality, '1080p');
 });
 
-test('Free stays lower quality than Premium using real sources or a real transcode', () => {
+test('Free always transcodes the best source to at least 40% fewer pixels', () => {
   const choose = app.locals.selectQualityTiers;
-  const formats = [
-    { formatId: '1080-high', resolution: 1080, width: 1080, height: 1920, bitrate: 4200 },
-    { formatId: '720-low', resolution: 720, width: 720, height: 1280, bitrate: 1800 },
-    { formatId: '720-high', resolution: 720, width: 720, height: 1280, bitrate: 2600 }
+  const cases = [
+    { formatId: 'portrait-hd', resolution: 1080, width: 1080, height: 1920, bitrate: 4200 },
+    { formatId: 'landscape-hd', resolution: 1920, width: 1920, height: 1080, bitrate: 4200 },
+    { formatId: 'low-hd', resolution: 480, width: 480, height: 854, bitrate: 900 }
   ];
-  const tiers = choose(formats);
-  assert.equal(tiers.premium.formatId, '1080-high');
-  assert.equal(tiers.premium.transcode, false);
-  assert.equal(tiers.free.formatId, '720-high');
-  assert.equal(tiers.free.transcode, false);
-
-  const sameResolution = choose([
-    { formatId: '720-high', resolution: 720, width: 720, height: 1280, bitrate: 3000 },
-    { formatId: '720-low', resolution: 720, width: 720, height: 1280, bitrate: 1500 }
-  ]);
-  assert.equal(sameResolution.free.formatId, '720-low');
-  assert.equal(sameResolution.free.transcode, false);
-
-  const oneSource = choose([{ formatId: '720-only', resolution: 720, width: 720, height: 1280, bitrate: 2000 }]);
-  assert.equal(oneSource.free.formatId, '720-only');
-  assert.equal(oneSource.free.transcode, true);
-  assert.equal(oneSource.premium.formatId, '720-only');
-  assert.equal(oneSource.premium.transcode, false);
-
-  const single1080 = choose([{ formatId: '1080-only', resolution: 1080, width: 1080, height: 1920, bitrate: 5000 }]);
-  assert.equal(single1080.free.resolution, 720);
-  assert.equal(single1080.free.quality, '720p');
-  assert.equal(single1080.free.transcode, true);
-  assert.equal(single1080.premium.resolution, 1080);
-
-  const mismatchedAspectRatio = choose([
-    { formatId: 'hd-720x1080', resolution: 720, width: 720, height: 1080, bitrate: 2500 },
-    { formatId: 'free-608x528', resolution: 528, width: 608, height: 528, bitrate: 900 }
-  ]);
-  assert.equal(mismatchedAspectRatio.premium.formatId, 'hd-720x1080');
-  assert.equal(mismatchedAspectRatio.free.formatId, 'hd-720x1080');
-  assert.equal(mismatchedAspectRatio.free.transcode, true);
-  assert.equal(mismatchedAspectRatio.free.width, 720);
-  assert.equal(mismatchedAspectRatio.free.height, 1080);
+  for (const source of cases) {
+    const tiers = choose([source, {
+      formatId: 'alternate-incompatible', resolution: 528,
+      width: 608, height: 528, bitrate: 700
+    }]);
+    assert.equal(tiers.premium.formatId, source.formatId);
+    assert.equal(tiers.premium.transcode, false);
+    assert.equal(tiers.free.formatId, source.formatId);
+    assert.equal(tiers.free.transcode, true);
+    assert.equal(tiers.free.width % 2, 0);
+    assert.equal(tiers.free.height % 2, 0);
+    const sourcePixels = source.width * source.height;
+    const freePixels = tiers.free.width * tiers.free.height;
+    assert.ok(freePixels <= sourcePixels * 0.56,
+      'Free must retain no more than 56% of HD pixels');
+    const sourceRatio = source.width / source.height;
+    const freeRatio = tiers.free.width / tiers.free.height;
+    assert.ok(Math.abs(sourceRatio - freeRatio) / sourceRatio < 0.01,
+      'Free must preserve the source aspect ratio');
+  }
 });
-
 test('download endpoint rate-limits repeated requests', async () => {
   let lastResponse;
   for (let i = 0; i < 9; i++) {
