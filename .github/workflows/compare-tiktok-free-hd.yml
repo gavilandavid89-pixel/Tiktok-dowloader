@@ -47,65 +47,42 @@ jobs:
             "$APP_URL/api/info" > artifacts/tiktok-comparison/info.json
           FREE_ID="$(jq -r '.qualityOptions.free.formatId' artifacts/tiktok-comparison/info.json)"
           HD_ID="$(jq -r '.qualityOptions.premium.formatId' artifacts/tiktok-comparison/info.json)"
-          FREE_TRANSCODE="$(jq -r '.qualityOptions.free.transcode' artifacts/tiktok-comparison/info.json)"
-          FREE_BITRATE="$(jq -r '.formats[] | select(.formatId == "'"$FREE_ID"'") | .bitrate' artifacts/tiktok-comparison/info.json)"
-          FREE_HAS_AUDIO="$(jq -r '.formats[] | select(.formatId == "'"$FREE_ID"'") | .hasAudio' artifacts/tiktok-comparison/info.json)"
-          HD_HAS_AUDIO="$(jq -r '.formats[] | select(.formatId == "'"$HD_ID"'") | .hasAudio' artifacts/tiktok-comparison/info.json)"
           test -n "$FREE_ID" && test "$FREE_ID" != null
           test -n "$HD_ID" && test "$HD_ID" != null
           echo "free_id=$FREE_ID" >> "$GITHUB_OUTPUT"
           echo "hd_id=$HD_ID" >> "$GITHUB_OUTPUT"
-          echo "free_transcode=$FREE_TRANSCODE" >> "$GITHUB_OUTPUT"
-          echo "free_bitrate=$FREE_BITRATE" >> "$GITHUB_OUTPUT"
-          echo "free_has_audio=$FREE_HAS_AUDIO" >> "$GITHUB_OUTPUT"
-          echo "hd_has_audio=$HD_HAS_AUDIO" >> "$GITHUB_OUTPUT"
           {
-            echo "## Source selection returned by the deployed app"
+            echo "## Production source selection"
             echo ""
-            echo "- Free format ID: $FREE_ID"
-            echo "- Free transcode: $FREE_TRANSCODE"
-            echo "- HD format ID: $HD_ID"
-            echo "- Both selections came from the same /api/info response."
+            echo "- Free source format ID: $FREE_ID"
+            echo "- HD source format ID: $HD_ID"
+            echo "- Both IDs came from the deployed /api/info endpoint."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Download Free source and apply production Free encoding
+      - name: Download Free through the real production endpoint
         env:
           TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
           FORMAT_ID: ${{ steps.selection.outputs.free_id }}
-          HAS_AUDIO: ${{ steps.selection.outputs.free_has_audio }}
-          TRANSCODE: ${{ steps.selection.outputs.free_transcode }}
-          SOURCE_BITRATE: ${{ steps.selection.outputs.free_bitrate }}
+          APP_URL: https://tiktok-downloader-gasv.onrender.com
         run: |
           set -euo pipefail
-          SELECTOR="$FORMAT_ID"
-          if [ "$HAS_AUDIO" != "true" ]; then SELECTOR="${FORMAT_ID}+bestaudio"; fi
-          SOURCE_PATH="$(yt-dlp --no-warnings --no-playlist --no-part --no-overwrites \
-            --retries 2 --fragment-retries 2 --merge-output-format mp4 --remux-video mp4 \
-            --format "$SELECTOR" --output 'artifacts/tiktok-comparison/free-source.%(ext)s' \
-            --user-agent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' \
-            --socket-timeout 30 --print after_move:filepath -- "$TIKTOK_URL" | tail -n 1)"
-          test -s "$SOURCE_PATH"
-          if [ "$TRANSCODE" = "true" ]; then
-            ARGS=(-y -i "$SOURCE_PATH" -map 0:v:0 -map '0:a?' -vf "scale='if(gte(iw,ih),min(iw,1280),-2)':'if(gte(iw,ih),-2,min(ih,1280))'" -c:v libx264 -preset veryfast -crf 32)
-            if [ -n "$SOURCE_BITRATE" ] && [ "$SOURCE_BITRATE" != "null" ] && [ "$SOURCE_BITRATE" != "0" ]; then
-              TARGET_KBPS="$(awk -v b="$SOURCE_BITRATE" 'BEGIN {v=int(b*0.6); if(v<100)v=100; print v}')"
-              ARGS+=(-b:v "${TARGET_KBPS}k" -maxrate "${TARGET_KBPS}k" -bufsize "$((TARGET_KBPS * 2))k")
-            fi
-            ARGS+=(-c:a aac -b:a 64k -movflags +faststart artifacts/tiktok-comparison/free.mp4)
-            ffmpeg "${ARGS[@]}"
-          else
-            mv "$SOURCE_PATH" artifacts/tiktok-comparison/free.mp4
-          fi
-          rm -f "$SOURCE_PATH"
+          jq -n --arg url "$TIKTOK_URL" --arg formatId "$FORMAT_ID" \
+            '{url:$url,formatId:$formatId}' > /tmp/free-request.json
+          curl --fail --silent --show-error --retry 2 --retry-delay 5 \
+            -H 'Content-Type: application/json' \
+            --data-binary @/tmp/free-request.json \
+            "$APP_URL/api/download/free" \
+            --output artifacts/tiktok-comparison/free.mp4
           test -s artifacts/tiktok-comparison/free.mp4
 
-      - name: Download HD source without re-encoding
+      - name: Download HD original source without re-encoding
         env:
           TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
           FORMAT_ID: ${{ steps.selection.outputs.hd_id }}
-          HAS_AUDIO: ${{ steps.selection.outputs.hd_has_audio }}
         run: |
           set -euo pipefail
+          INFO=artifacts/tiktok-comparison/info.json
+          HAS_AUDIO="$(jq -r --arg id "$FORMAT_ID" '.formats[] | select(.formatId == $id) | .hasAudio' "$INFO")"
           SELECTOR="$FORMAT_ID"
           if [ "$HAS_AUDIO" != "true" ]; then SELECTOR="${FORMAT_ID}+bestaudio"; fi
           SOURCE_PATH="$(yt-dlp --no-warnings --no-playlist --no-part --no-overwrites \
@@ -115,28 +92,65 @@ jobs:
             --socket-timeout 30 --print after_move:filepath -- "$TIKTOK_URL" | tail -n 1)"
           test -s "$SOURCE_PATH"
           mv "$SOURCE_PATH" artifacts/tiktok-comparison/hd.mp4
-          test -s artifacts/tiktok-comparison/hd.mp4
 
-      - name: Inspect both files and generate frame contact sheets
+      - name: Inspect files and compare measurable differences
         run: |
           set -euo pipefail
           for tier in free hd; do
-            ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,width,height,r_frame_rate,bit_rate,pix_fmt -of json "artifacts/tiktok-comparison/$tier.mp4" > "artifacts/tiktok-comparison/$tier-ffprobe.json"
-            ffmpeg -hide_banner -loglevel error -i "artifacts/tiktok-comparison/$tier.mp4" -vf "fps=1,scale=320:-1,tile=3x4" -frames:v 1 "artifacts/tiktok-comparison/$tier-frames.jpg"
+            ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate,bit_rate,sample_rate,channels -of json "artifacts/tiktok-comparison/$tier.mp4" > "artifacts/tiktok-comparison/$tier-ffprobe.json"
+            ffmpeg -hide_banner -loglevel error -i "artifacts/tiktok-comparison/$tier.mp4" -vf "fps=1,scale=480:-1,tile=3x4" -frames:v 1 "artifacts/tiktok-comparison/$tier-frames.jpg"
           done
-          {
-            echo "# Free vs HD comparison"
-            echo ""
-            echo "The deployed /api/info endpoint selected the exact Free and HD format IDs for this URL."
-            echo "Free follows the production Free transcode settings when transcode=true. HD preserves the selected best source without video re-encoding."
-            echo "This reproduces the download and encoding pipelines; it does not call the premium endpoint or bypass its reward verification."
-            echo ""
-            echo "## Free"
-            cat artifacts/tiktok-comparison/free-ffprobe.json
-            echo ""
-            echo "## HD"
-            cat artifacts/tiktok-comparison/hd-ffprobe.json
-          } > artifacts/tiktok-comparison/COMPARISON.md
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/tiktok-comparison")
+          data = {tier: json.loads((root / f"{tier}-ffprobe.json").read_text()) for tier in ("free", "hd")}
+          def stream(tier, kind):
+              return next((s for s in data[tier].get("streams", []) if s.get("codec_type") == kind), {})
+          def num(v):
+              try: return float(v)
+              except (TypeError, ValueError): return 0.0
+          f, h = data["free"], data["hd"]
+          fv, hv = stream("free", "video"), stream("hd", "video")
+          fa, ha = stream("free", "audio"), stream("hd", "audio")
+          def reduction(a, b):
+              return (1 - a / b) * 100 if b else None
+          fp = num(fv.get("width")) * num(fv.get("height"))
+          hp = num(hv.get("width")) * num(hv.get("height"))
+          metrics = {
+              "free_dimensions": f'{fv.get("width")}x{fv.get("height")}',
+              "hd_dimensions": f'{hv.get("width")}x{hv.get("height")}',
+              "pixel_count_reduction_percent": round(reduction(fp, hp), 2) if hp else None,
+              "video_bitrate_reduction_percent": round(reduction(num(fv.get("bit_rate")), num(hv.get("bit_rate"))), 2) if num(hv.get("bit_rate")) else None,
+              "audio_bitrate_reduction_percent": round(reduction(num(fa.get("bit_rate")), num(ha.get("bit_rate"))), 2) if num(ha.get("bit_rate")) else None,
+              "file_size_reduction_percent": round(reduction(num(f.get("format", {}).get("size")), num(h.get("format", {}).get("size"))), 2) if num(h.get("format", {}).get("size")) else None,
+              "free_duration_seconds": round(num(f.get("format", {}).get("duration")), 3),
+              "hd_duration_seconds": round(num(h.get("format", {}).get("duration")), 3),
+              "free_video_codec": fv.get("codec_name"),
+              "hd_video_codec": hv.get("codec_name"),
+              "free_audio_codec": fa.get("codec_name"),
+              "hd_audio_codec": ha.get("codec_name")
+          }
+          (root / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+          lines = ["# Free vs HD — medición de archivos reales", "", "Free se descargó desde el endpoint de producción /api/download/free, por lo que usa el perfil FFmpeg desplegado. HD se obtuvo de la fuente original seleccionada por /api/info, sin re-encode de vídeo.", "", "La descarga HD del endpoint premium no se ejecutó: requiere una recompensa válida de Robins Ads. Esta comparación no omite ni falsifica esa verificación.", "", "## Métricas", "", "| Métrica | Resultado |", "|---|---:|"]
+          labels = {
+              "free_dimensions": "Dimensiones Free", "hd_dimensions": "Dimensiones HD",
+              "pixel_count_reduction_percent": "Reducción de píxeles (%)",
+              "video_bitrate_reduction_percent": "Reducción bitrate vídeo (%)",
+              "audio_bitrate_reduction_percent": "Reducción bitrate audio (%)",
+              "file_size_reduction_percent": "Reducción tamaño archivo (%)",
+              "free_duration_seconds": "Duración Free (s)", "hd_duration_seconds": "Duración HD (s)",
+              "free_video_codec": "Códec vídeo Free", "hd_video_codec": "Códec vídeo HD",
+              "free_audio_codec": "Códec audio Free", "hd_audio_codec": "Códec audio HD"
+          }
+          for key, label in labels.items():
+              lines.append(f"| {label} | {metrics.get(key)} |")
+          lines += ["", "Los porcentajes son mediciones de estos dos archivos, no una garantía para todos los TikToks. La diferencia perceptual debe revisarse visualmente; las métricas de píxeles/bitrate no equivalen directamente a lo que percibe una persona.", ""]
+          (root / "COMPARISON.md").write_text("\n".join(lines))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("\n".join(lines))
+          print(json.dumps(metrics, indent=2))
+          PY
 
       - name: Upload Free and HD comparison artifact
         uses: actions/upload-artifact@v4
