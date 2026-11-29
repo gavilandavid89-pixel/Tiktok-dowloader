@@ -119,7 +119,7 @@ test('quality tiers use only real sources and prefer a distinct free source', ()
 test('download endpoint rate-limits repeated requests', async () => {
   let lastResponse;
   for (let i = 0; i < 9; i++) {
-    lastResponse = await fetch(baseUrl + '/api/download', {
+    lastResponse = await fetch(baseUrl + '/api/download/free', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ url: 'https://example.com/not-tiktok', formatId: 'best' })
