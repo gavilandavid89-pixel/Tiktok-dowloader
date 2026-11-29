@@ -194,7 +194,8 @@ button:disabled { opacity: .58; cursor: wait; }
   border-radius: 12px;
   background: #191827;
 }
-.step-visual img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.step-visual img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.step-visual-portrait { aspect-ratio: 3 / 4; max-width: 170px; margin-left: auto; margin-right: auto; }
 .step-card h3 { margin: 0 0 7px; font-size: 14px; }
 .step-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .faq { margin-top: 88px; }
@@ -230,6 +231,7 @@ footer p { margin: 4px 0; }
   .step-card { display: block; min-height: 0; padding: 14px; }
   .step-number { margin: 1px 0 9px; }
   .step-visual { aspect-ratio: 16 / 9; margin-bottom: 13px; }
+  .step-visual-portrait { aspect-ratio: 3 / 4; max-width: 170px; }
   .step-card h3 { margin: 0 0 4px; }
   .step-card p { margin: 0; }
   .faq { margin-top: 62px; }
