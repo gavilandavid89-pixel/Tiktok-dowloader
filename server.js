@@ -412,6 +412,8 @@ async function handleDownload(req, res, tier) {
     if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 }
+// Legacy endpoint remains free-only; it cannot unlock premium downloads.
+app.post('/api/download', downloadLimiter, (req, res) => handleDownload(req, res, 'free'));
 app.post('/api/download/free', downloadLimiter, (req, res) => handleDownload(req, res, 'free'));
 app.post('/api/download/premium', downloadLimiter, (req, res) => handleDownload(req, res, 'premium'));
 app.use((req, res) => {
