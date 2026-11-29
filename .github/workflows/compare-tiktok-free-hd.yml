@@ -11,7 +11,7 @@ on:
       tiktok_url:
         description: TikTok video URL to compare through the Free and HD pipelines
         required: true
-        default: https://vt.tiktok.com/ZSsM3qfBS/
+        default: https://vt.tiktok.com/ZSsPfMosg/
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
       - name: Read deployed app Free and HD source selections
         id: selection
         env:
-          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
           APP_URL: https://tiktok-downloader-gasv.onrender.com
         run: |
           set -euo pipefail
@@ -61,7 +61,7 @@ jobs:
 
       - name: Download Free through the real production endpoint
         env:
-          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
           FORMAT_ID: ${{ steps.selection.outputs.free_id }}
           APP_URL: https://tiktok-downloader-gasv.onrender.com
         run: |
@@ -77,7 +77,7 @@ jobs:
 
       - name: Download HD original source without re-encoding
         env:
-          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsM3qfBS/' }}
+          TIKTOK_URL: ${{ inputs.tiktok_url || 'https://vt.tiktok.com/ZSsPfMosg/' }}
           FORMAT_ID: ${{ steps.selection.outputs.hd_id }}
         run: |
           set -euo pipefail
