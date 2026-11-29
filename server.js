@@ -115,7 +115,13 @@ function cleanError(detail) {
   if (/unsupported url/i.test(s)) return 'Ese enlace de TikTok no es compatible. Copia el enlace directo del video.';
   return 'No se pudo procesar el video. Comprueba el enlace e inténtalo más tarde.';
 }
-function formatLabel(height) { return height ? height + 'p' : 'Calidad disponible'; }
+function displayResolution(format) {
+  return Math.max(Number(format.width) || 0, Number(format.height) || 0);
+}
+function formatLabel(format) {
+  const resolution = displayResolution(format);
+  return resolution ? resolution + 'p' : 'Calidad disponible';
+}
 function normalizeInfo(raw) {
   const formats = (Array.isArray(raw.formats) ? raw.formats : [])
     .filter(f => Number(f.height) > 0 && f.vcodec && f.vcodec !== 'none')
@@ -129,10 +135,10 @@ function normalizeInfo(raw) {
       bitrate: Number(f.tbr || f.vbr || 0)
     }))
     .filter(f => /^[A-Za-z0-9._+-]{1,100}$/.test(f.formatId))
-    .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate);
+    .sort((a, b) => displayResolution(b) - displayResolution(a) || b.bitrate - a.bitrate);
   const unique = new Map();
   for (const f of formats) {
-    const key = f.height + ':' + f.hasAudio;
+    const key = displayResolution(f) + ':' + f.hasAudio;
     if (!unique.has(key)) unique.set(key, f);
   }
   return {
@@ -141,7 +147,7 @@ function normalizeInfo(raw) {
     uploader: String(raw.uploader || raw.channel || 'TikTok').slice(0, 100),
     duration: Number(raw.duration || 0),
     formats: [...unique.values()].map(f => ({
-      ...f, quality: formatLabel(f.height)
+      ...f, quality: formatLabel(f), resolution: displayResolution(f)
     }))
   };
 }
@@ -185,7 +191,7 @@ app.post('/api/download', async (req, res) => {
   try {
     const url = await validateTikTokUrl(req.body?.url);
     const requested = String(req.body?.formatId || '');
-    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a analizar el video.' });
+    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) return res.status(400).json({ error: 'Selecciona una calidad válida y vuelve a intentarlo.' });
     const info = await getVideoInfo(url);
     const selected = info.formats.find(f => f.formatId === requested);
     if (!selected) return res.status(400).json({ error: 'Esa calidad ya no está disponible. Analiza el video otra vez.' });
@@ -204,7 +210,7 @@ app.post('/api/download', async (req, res) => {
     const fullPath = path.join(tempDir, file);
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
-    const asciiName = 'tiktok-video-' + selected.height + 'p.mp4';
+    const asciiName = 'tiktok-video-' + selected.resolution + 'p.mp4';
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Content-Disposition', 'attachment; filename="' + asciiName + '"');
