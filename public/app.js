@@ -23,7 +23,7 @@ function renderQualityOptions(){
   qualityEl.replaceChildren();
   const choices=currentInfo?.qualityOptions||{};
   const options=[{tier:'free',format:choices.free,label:'Gratis',detail:'Sin anuncio'}];
-  if(choices.premium)options.push({tier:'premium',format:choices.premium,label:'HD 👑',detail:'Ver anuncio'});
+  if(choices.premium)options.push({tier:'premium',format:choices.premium,label:'HD',detail:'Ver anuncio'});
   options.forEach(({tier,format,label,detail})=>{
     const option=document.createElement('button');
     option.type='button';option.className='quality-option';
