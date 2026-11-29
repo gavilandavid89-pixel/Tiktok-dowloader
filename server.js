@@ -14,7 +14,6 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://www.googletagservices.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://pagead2.googlesyndication.com; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
   next();
 });
 app.use(compression({ threshold: 1024 }));
@@ -31,6 +30,7 @@ app.all(['/api/info', '/api/download'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.status(410).json({ error: 'La extracción de videos externos fue desactivada. Consulta la guía para usar las opciones oficiales de TikTok.' });
 });
+app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta API no encontrada.' }));
 app.use((req, res) => {
   res.status(404).sendFile(path.join(publicDir, '404.html'));
 });
