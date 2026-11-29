@@ -47,6 +47,9 @@ jobs:
           curl --silent --show-error --fail http://127.0.0.1:3000/ | grep --quiet "Guarda videos de"
           curl --silent --show-error --fail http://127.0.0.1:3000/privacidad.html | grep --quiet "Política de privacidad"
           curl --silent --show-error --fail http://127.0.0.1:3000/terminos.html | grep --quiet "Términos de uso"
+          curl --silent --show-error --fail http://127.0.0.1:3000/guardar-tus-videos.html | grep --quiet "Cómo guardar tus propios videos"
+          curl --silent --show-error --fail http://127.0.0.1:3000/controlar-descargas.html | grep --quiet "Cómo controlar quién puede descargar"
+          curl --silent --show-error --fail http://127.0.0.1:3000/derechos-de-autor.html | grep --quiet "Guardar un video no significa tener derechos"
           curl --silent --show-error --fail http://127.0.0.1:3000/ads.txt | grep --quiet "pub-2555015184955261"
 
           status="$(curl --silent --output /dev/null --write-out "%{http_code}" -X POST http://127.0.0.1:3000/api/download)"
