@@ -125,6 +125,12 @@ test('Free stays lower quality than Premium using real sources or a real transco
   assert.equal(oneSource.free.transcode, true);
   assert.equal(oneSource.premium.formatId, '720-only');
   assert.equal(oneSource.premium.transcode, false);
+
+  const single1080 = choose([{ formatId: '1080-only', resolution: 1080, bitrate: 5000 }]);
+  assert.equal(single1080.free.resolution, 720);
+  assert.equal(single1080.free.quality, '720p');
+  assert.equal(single1080.free.transcode, true);
+  assert.equal(single1080.premium.resolution, 1080);
 });
 
 test('download endpoint rate-limits repeated requests', async () => {
