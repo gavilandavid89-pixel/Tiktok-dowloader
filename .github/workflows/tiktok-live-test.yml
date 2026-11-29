@@ -45,7 +45,7 @@ jobs:
             -o "$RUNNER_TEMP/tiktok-info.json"
           jq -e '.platform == "tiktok" and (.formats | length > 0)' "$RUNNER_TEMP/tiktok-info.json" >/dev/null
           echo "Video detectado por la API:"
-          jq '{title, uploader, duration, formats: [.formats[] | {quality, formatId, hasAudio}]}' "$RUNNER_TEMP/tiktok-info.json"
+          jq '{title, uploader, duration, formats: [.formats[] | {quality, resolution, formatId, hasAudio}]}' "$RUNNER_TEMP/tiktok-info.json"
 
       - name: Download through /api/download and verify the MP4
         run: |
@@ -61,12 +61,15 @@ jobs:
           test -s "$RUNNER_TEMP/tiktok-video.mp4"
           grep -Eiq '^content-type: video/mp4' "$RUNNER_TEMP/tiktok-headers.txt"
           grep -Eiq '^content-disposition: attachment;' "$RUNNER_TEMP/tiktok-headers.txt"
-          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 \
-            "$RUNNER_TEMP/tiktok-video.mp4" > "$RUNNER_TEMP/tiktok-streams.txt"
+          docker cp "$RUNNER_TEMP/tiktok-video.mp4" tiktok-downloader-e2e:/tmp/tiktok-video.mp4
+          docker exec tiktok-downloader-e2e ffprobe -v error -show_entries stream=codec_type -of csv=p=0 \
+            /tmp/tiktok-video.mp4 > "$RUNNER_TEMP/tiktok-streams.txt"
           grep -q '^video$' "$RUNNER_TEMP/tiktok-streams.txt"
           grep -q '^audio$' "$RUNNER_TEMP/tiktok-streams.txt"
           echo "Descarga completa verificada desde nuestra propia API."
           stat -c 'Archivo recibido: %s bytes' "$RUNNER_TEMP/tiktok-video.mp4"
+          echo "Pistas multimedia:"
+          cat "$RUNNER_TEMP/tiktok-streams.txt"
           echo "Cabeceras de respuesta:"
           grep -Ei '^(content-type|content-disposition|content-length):' "$RUNNER_TEMP/tiktok-headers.txt"
 
