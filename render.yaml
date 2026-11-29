@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: guia-de-videos
+    name: tiktok-downloader
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
@@ -9,3 +9,5 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: MAX_ACTIVE_DOWNLOADS
+        value: "2"
