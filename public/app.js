@@ -26,9 +26,13 @@ function renderQualitySummary(){
   qualitySummaryEl.append(label);
 }
 function updateQualityControls(){
+  const premium=currentInfo?.qualityOptions?.premium;
+  const hasHd=Boolean(premium&&Number(premium.resolution)>=1080);
+  hdDownloadBtn.hidden=!hasHd;
+  downloadBtn.hidden=false;
   downloadBtn.textContent='Descargar ↓';
   hdDownloadBtn.textContent=hdUnlocked?'Descargar HD ↓':'Descargar HD 👑';
-  hdDownloadBtn.setAttribute('aria-label',hdUnlocked?'Descargar en la mejor calidad':'Ver anuncio para descargar en la mejor calidad');
+  hdDownloadBtn.setAttribute('aria-label',hdUnlocked?'Descargar en calidad HD':'Ver anuncio para descargar en calidad HD');
 }
 form.addEventListener('submit',async event=>{
   event.preventDefault();currentInfo=null;rewardId=null;hdUnlocked=false;window.currentPreparedDownloadId=null;resultEl.hidden=true;
@@ -49,6 +53,7 @@ async function download(tier){
   if(!currentInfo)return;
   const selected=currentInfo.qualityOptions?.[tier];
   if(!selected)return;
+  if(tier==='premium'&&Number(selected.resolution)<1080)return;
   if(tier==='premium'&&!hdUnlocked){
     if(rewardPolling)return;
     rewardPolling=true;downloadBtn.disabled=true;hdDownloadBtn.disabled=true;hdDownloadBtn.textContent='Preparando anuncio…';
