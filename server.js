@@ -189,6 +189,8 @@ app.post('/api/info', infoLimiter, async (req, res) => {
 const REWARD_VERIFY_URL = 'https://robinsads.com/api/ads/reward/verify';
 const REWARD_WEBSITE_ID = '6b0bce84b3761ea51e75a590';
 const rewardSessions = new Map();
+const preparedDownloads = new Map();
+const PREPARED_TTL = 5 * 60 * 1000;
 const rewardLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Has solicitado demasiados anuncios. Inténtalo más tarde.' }
@@ -236,6 +238,79 @@ const downloadLimiter = rateLimit({
   message: { error: 'Alcanzaste el límite temporal de descargas. Espera unos minutos e inténtalo de nuevo.' }
 });
 
+const prepareLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 4, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Has preparado demasiados videos. Espera unos minutos e inténtalo de nuevo.' }
+});
+app.post('/api/prepare', prepareLimiter, async (req, res) => {
+  let tempDir;
+  let counted = false;
+  try {
+    const url = await validateTikTokUrl(req.body?.url);
+    const requested = String(req.body?.formatId || '');
+    if (!/^[A-Za-z0-9._+-]{1,100}$/.test(requested)) {
+      return res.status(400).json({ error: 'Selecciona una calidad válida.' });
+    }
+    const info = await getVideoInfo(url);
+    const selected = info.formats.find(f => f.formatId === requested);
+    if (!selected || selected.resolution < 720) {
+      return res.status(400).json({ error: 'La preparación anticipada solo está disponible para calidades HD.' });
+    }
+    if (activeDownloads >= MAX_ACTIVE) {
+      return res.status(503).json({ error: 'El servidor está ocupado. Inténtalo nuevamente en unos segundos.' });
+    }
+    activeDownloads++;
+    counted = true;
+    tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-prepared-'));
+    const output = path.join(tempDir, 'video.%(ext)s');
+    const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
+    await runYtDlp([
+      '--no-warnings', '--no-playlist', '--no-part', '--no-overwrites',
+      '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
+      '--format', selector, '--output', output, '--user-agent', USER_AGENT,
+      '--socket-timeout', '30', '--', url
+    ], { timeoutMs: 12 * 60 * 1000 });
+    const names = await fs.promises.readdir(tempDir);
+    const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
+    if (!file) throw new Error('No se pudo preparar el archivo de video.');
+    const fullPath = path.join(tempDir, file);
+    const stat = await fs.promises.stat(fullPath);
+    if (!stat.size) throw new Error('El archivo preparado está vacío.');
+    const preparationId = crypto.randomBytes(24).toString('hex');
+    preparedDownloads.set(preparationId, {
+      tempDir, file, urlHash: videoFingerprint(url), formatId: selected.formatId,
+      resolution: selected.resolution, expiresAt: Date.now() + PREPARED_TTL
+    });
+    tempDir = null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ready: true, preparationId, expiresIn: PREPARED_TTL });
+  } catch (error) {
+    res.status(502).json({ error: error.message || 'No se pudo preparar el video.' });
+  } finally {
+    if (counted) activeDownloads = Math.max(0, activeDownloads - 1);
+    if (tempDir) await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+app.delete('/api/prepare/:id', (req, res) => {
+  const prepared = preparedDownloads.get(String(req.params.id || ''));
+  if (prepared) {
+    preparedDownloads.delete(String(req.params.id));
+    fs.promises.rm(prepared.tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+  res.status(204).end();
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, prepared] of preparedDownloads) {
+    if (prepared.expiresAt <= now) {
+      preparedDownloads.delete(id);
+      fs.promises.rm(prepared.tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}, 60 * 1000).unref();
+
 app.post('/api/download', downloadLimiter, async (req, res) => {
   if (activeDownloads >= MAX_ACTIVE) return res.status(503).json({ error: 'El servidor está ocupado. Espera unos segundos y vuelve a intentarlo.' });
   let tempDir;
@@ -265,15 +340,26 @@ const selected = info.formats.find(f => f.formatId === requested);
         return res.status(403).json({ error: 'La recompensa no es válida. Vuelve a ver el anuncio.' });
       }
     }
-    tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
-    const output = path.join(tempDir, 'video.%(ext)s');
-    const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
-    await runYtDlp([
-      '--no-warnings', '--no-playlist', '--no-part', '--no-overwrites',
-      '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
-      '--format', selector, '--output', output, '--user-agent', USER_AGENT,
-      '--socket-timeout', '30', '--', url
-    ], { timeoutMs: 12 * 60 * 1000, signal: controller.signal });
+    const preparationId = String(req.body?.preparationId || '');
+    if (preparationId) {
+      const prepared = preparedDownloads.get(preparationId);
+      if (!prepared || prepared.expiresAt <= Date.now() ||
+          prepared.urlHash !== videoFingerprint(url) || prepared.formatId !== selected.formatId) {
+        return res.status(409).json({ error: 'El video preparado ya no está disponible. Vuelve a intentarlo.' });
+      }
+      preparedDownloads.delete(preparationId);
+      tempDir = prepared.tempDir;
+    } else {
+      tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'tiktok-download-'));
+      const output = path.join(tempDir, 'video.%(ext)s');
+      const selector = selected.hasAudio ? selected.formatId : selected.formatId + '+bestaudio';
+      await runYtDlp([
+        '--no-warnings', '--no-playlist', '--no-part', '--no-overwrites',
+        '--retries', '2', '--fragment-retries', '2', '--merge-output-format', 'mp4', '--remux-video', 'mp4',
+        '--format', selector, '--output', output, '--user-agent', USER_AGENT,
+        '--socket-timeout', '30', '--', url
+      ], { timeoutMs: 12 * 60 * 1000, signal: controller.signal });
+    }
     const names = await fs.promises.readdir(tempDir);
     const file = names.find(n => /\.(mp4|mkv|webm|mov)$/i.test(n) && !n.endsWith('.part'));
     if (!file) throw new Error('La descarga no produjo un archivo de video válido.');
