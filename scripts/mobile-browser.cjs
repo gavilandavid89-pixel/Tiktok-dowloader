@@ -54,7 +54,7 @@ async function waitForServer() {
       headingWidth: document.querySelector('h1').getBoundingClientRect().width
     }));
     assert.ok(mobileLayout.documentWidth <= mobileLayout.width, `Mobile horizontal overflow: ${JSON.stringify(mobileLayout)}`);
-    assert.equal(mobileLayout.navLinks, 3);
+    assert.equal(mobileLayout.navLinks, 4);
     assert.equal(mobileLayout.creatorColumns.trim().split(/\s+/).length, 1, `Mobile cards should stack: ${JSON.stringify(mobileLayout)}`);
     assert.equal(mobileLayout.guideSteps, 3);
     assert.ok(mobileLayout.headingWidth > 250);
