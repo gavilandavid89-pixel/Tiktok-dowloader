@@ -279,3 +279,11 @@ footer p { margin: 4px 0; }
   justify-content: center;
   overflow: hidden;
 }
+
+.unlock-hd-btn {
+  width: 100%;
+  margin-top: 12px;
+  background: linear-gradient(110deg, #238b82, #3c9b79);
+  box-shadow: 0 8px 22px #238b8230;
+}
+.quality-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
