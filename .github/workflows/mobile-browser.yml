@@ -1,0 +1,37 @@
+name: Mobile browser experience
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "server.js"
+      - "package.json"
+      - "package-lock.json"
+      - "test/mobile-browser.test.cjs"
+      - ".github/workflows/mobile-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pixel-7-browser-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test mobile browser layout and download flow
+        run: node test/mobile-browser.test.cjs
