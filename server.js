@@ -172,8 +172,15 @@ function selectQualityTiers(formats) {
       (f.bitrate > 0 && premium.bitrate > 0 ? f.bitrate < premium.bitrate : compareFormatQuality(f, premium) > 0));
   const freeNeedsTranscode = !freeSource ||
     (premium.bitrate > 0 && freeSource.bitrate > 0 && freeSource.bitrate >= premium.bitrate);
+  const freeBase = freeSource || premium;
+  const freeResolution = freeNeedsTranscode ? Math.min(freeBase.resolution, 720) : freeBase.resolution;
   return {
-    free: { ...(freeSource || premium), transcode: freeNeedsTranscode },
+    free: {
+      ...freeBase,
+      resolution: freeResolution,
+      quality: freeResolution ? freeResolution + 'p' : freeBase.quality,
+      transcode: freeNeedsTranscode
+    },
     premium: { ...premium, transcode: false }
   };
 }
@@ -411,15 +418,20 @@ async function handleDownload(req, res, tier) {
       const optimizedPath = path.join(tempDir, 'video-free.mp4');
       const args = ['-y', '-i', fullPath, '-map', '0:v:0', '-map', '0:a?', '-vf',
         "scale='if(gte(iw,ih),min(iw,1280),-2)':'if(gte(iw,ih),-2,min(ih,1280))'",
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
-        '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', optimizedPath];
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30'];
+      if (selected.bitrate > 0) {
+        const targetKbps = Math.max(100, Math.floor(selected.bitrate * 0.6));
+        args.push('-b:v', targetKbps + 'k', '-maxrate', targetKbps + 'k', '-bufsize', (targetKbps * 2) + 'k');
+      }
+      args.push('-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', optimizedPath);
       await runFfmpeg(args);
       await fs.promises.rm(fullPath, { force: true });
       fullPath = optimizedPath;
     }
     const stat = await fs.promises.stat(fullPath);
     if (!stat.size) throw new Error('El archivo descargado está vacío.');
-    const asciiName = 'tiktok-video-' + selected.resolution + 'p-' + tier + '.mp4';
+    const outputResolution = tier === 'free' ? tiers.free.resolution : selected.resolution;
+    const asciiName = 'tiktok-video-' + outputResolution + 'p-' + tier + '.mp4';
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Content-Disposition', 'attachment; filename="' + asciiName + '"');
