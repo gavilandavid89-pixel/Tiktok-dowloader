@@ -29,7 +29,7 @@ function updateQualityControls(){
   const premium=currentInfo?.qualityOptions?.premium;
   const hasHd=Boolean(premium&&Number(premium.resolution)>=1080);
   hdDownloadBtn.hidden=!hasHd;
-  downloadBtn.hidden=false;
+  downloadBtn.hidden=hasHd;
   downloadBtn.textContent='Descargar ↓';
   hdDownloadBtn.textContent=hdUnlocked?'Descargar HD ↓':'Descargar HD 👑';
   hdDownloadBtn.setAttribute('aria-label',hdUnlocked?'Descargar en calidad HD':'Ver anuncio para descargar en calidad HD');
